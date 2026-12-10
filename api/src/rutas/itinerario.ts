@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { armarCalendario, nombreDeArchivo } from "../calendario/ics.js";
@@ -149,6 +149,75 @@ rutasItinerario.post("/", async (req, res) => {
   res.status(201).json(actividadPublica(creada, viaje._id.toString(), "", ""));
 });
 
+/** "09:40" → 580. */
+function minutos(hora: string) {
+  const [h = 0, m = 0] = hora.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/** Igual que el calendario del front: sin hora de fin dura una hora, con 15 minutos como mínimo y sin pasar la medianoche. */
+function tramo(actividad: { hora: string; horaFin?: string | null }) {
+  const inicio = minutos(actividad.hora);
+  const fin = actividad.horaFin ? minutos(actividad.horaFin) : inicio + 60;
+  return { inicio, fin: Math.min(24 * 60, Math.max(fin, inicio + 15)) };
+}
+
+/** El aviso de Hoy: el primer par de actividades del día que se pisan, o null si ninguna choca. */
+export function avisoDeChoques(actividades: { titulo: string; hora: string; horaFin?: string | null }[]) {
+  const ordenadas = [...actividades].sort((a, b) => minutos(a.hora) - minutos(b.hora));
+  const pares: [string, string, string][] = [];
+  ordenadas.forEach((actividad, i) => {
+    for (const siguiente of ordenadas.slice(i + 1)) {
+      if (tramo(siguiente).inicio < tramo(actividad).fin) pares.push([actividad.titulo, siguiente.titulo, siguiente.hora]);
+    }
+  });
+  const [primero] = pares;
+  if (!primero) return null;
+  const [a, b, hora] = primero;
+  const resto = pares.length - 1;
+  return `“${a}” y “${b}” se pisan a las ${hora}.${resto > 0 ? ` Hay ${resto} ${resto === 1 ? "choque más" : "choques más"} hoy.` : ""}`;
+}
+
+/** Busca la actividad de un viaje que la persona puede editar; si no, responde 400, 404 o 403. */
+async function actividadEditable(req: Request, res: Response) {
+  const usuarioId = res.locals.usuarioId as string;
+  const parametros = req.params as { id: string; actividadId: string };
+  const viaje = await viajeDelMiembro(parametros.id, usuarioId);
+  const actividad = viaje?.itinerario.find((item) => item.id === parametros.actividadId);
+  if (!viaje || !actividad) {
+    res.status(404).json({ error: "no-existe" });
+    return null;
+  }
+  if (!puedeEditarViaje(viaje, usuarioId)) {
+    res.status(403).json({ error: "sin-permiso" });
+    return null;
+  }
+  return { viaje, actividad };
+}
+
+rutasItinerario.patch("/:actividadId", async (req, res) => {
+  const datos = ActividadSchema.safeParse(req.body);
+  if (!datos.success) {
+    res.status(400).json({ error: "datos-invalidos", detalle: z.flattenError(datos.error) });
+    return;
+  }
+  const encontrada = await actividadEditable(req, res);
+  if (!encontrada) return;
+  const { viaje, actividad } = encontrada;
+  Object.assign(actividad, datos.data);
+  await viaje.save();
+  res.json(actividadPublica(actividad, viaje._id.toString(), "", ""));
+});
+
+rutasItinerario.delete("/:actividadId", async (req, res) => {
+  const encontrada = await actividadEditable(req, res);
+  if (!encontrada) return;
+  const { viaje, actividad } = encontrada;
+  viaje.itinerario = viaje.itinerario.filter((item) => item.id !== actividad.id);
+  await viaje.save();
+  res.status(204).end();
+});
+
 rutasItinerario.get("/hoy", async (req, res) => {
   const viaje = await viajeDelMiembro((req.params as { id: string }).id, res.locals.usuarioId as string);
   if (!viaje) {
@@ -188,11 +257,11 @@ rutasItinerario.get("/hoy", async (req, res) => {
     fecha,
     dia: diaViaje,
     totalDias,
-    titulo: items[0]?.titulo ?? etapaDeHoy?.destino ?? viaje.destino,
+    titulo: etapaDeHoy?.destino ?? viaje.destino,
     items,
     puntos,
     ubicaciones: [],
-    aviso: null,
+    aviso: avisoDeChoques(items),
   });
 });
 

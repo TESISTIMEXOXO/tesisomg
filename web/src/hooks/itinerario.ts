@@ -16,12 +16,29 @@ export function useHoy(viajeId: string) {
   return useQuery({ queryKey: ['viajes', viajeId, 'hoy'], queryFn: () => itinerario.hoy(viajeId) })
 }
 
-export function useAgregarActividad(viajeId: string) {
+/** Lo que cambia en el itinerario se ve en la Agenda y en Hoy. */
+function useInvalidarItinerario(viajeId: string) {
   const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'itinerario'] }),
+      queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'hoy'] }),
+    ])
+}
+
+export function useAgregarActividad(viajeId: string) {
+  return useMutation({ mutationFn: (datos: NuevoItemItinerario) => itinerario.agregar(viajeId, datos), onSuccess: useInvalidarItinerario(viajeId) })
+}
+
+export function useEditarActividad(viajeId: string) {
   return useMutation({
-    mutationFn: (datos: NuevoItemItinerario) => itinerario.agregar(viajeId, datos),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'itinerario'] }),
+    mutationFn: ({ actividadId, datos }: { actividadId: string; datos: NuevoItemItinerario }) => itinerario.editar(viajeId, actividadId, datos),
+    onSuccess: useInvalidarItinerario(viajeId),
   })
+}
+
+export function useBorrarActividad(viajeId: string) {
+  return useMutation({ mutationFn: (actividadId: string) => itinerario.borrar(viajeId, actividadId), onSuccess: useInvalidarItinerario(viajeId) })
 }
 
 export function useExportarCalendario(viajeId: string) {

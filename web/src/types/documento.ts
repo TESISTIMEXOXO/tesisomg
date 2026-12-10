@@ -12,6 +12,8 @@ export const DocumentoSchema = z.object({
   personal: z.boolean(),
   /** Para documentos con vencimiento (pasaporte, seguro). AAAA-MM-DD. */
   vence: z.iso.date().nullable(),
+  /** Lo decide la API: el personal, su dueño; el del viaje, quien lo subió o quien organiza. */
+  puedeBorrar: z.boolean().default(false),
 })
 
 export type Documento = z.infer<typeof DocumentoSchema>

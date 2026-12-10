@@ -1,5 +1,5 @@
 import { Briefcase, CalendarDays, House, ListChecks, Plus, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Outlet, useMatch, useParams } from 'react-router-dom'
 import { CaminosDeFondo } from '../components/marca/CaminosDeFondo'
 import { Cargando, NoCargo } from '../components/marca/Estados'
@@ -15,6 +15,9 @@ import { AvisoExpulsion } from './AvisoExpulsion'
 import type { ContextoViaje } from './contextoViaje'
 import { BarraSuperior } from './BarraSuperior'
 import { EncabezadoViaje } from './EncabezadoViaje'
+
+/* Lazy como la ruta: los datos de los 90 países no tienen que ir en el bundle de entrada. */
+const PantallaEmergencias = lazy(() => import('../pages/viaje/Emergencias').then((m) => ({ default: m.PantallaEmergencias })))
 
 function secciones(id: string): ItemNav[] {
   return [
@@ -42,14 +45,15 @@ export function ViajeLayout() {
   // Emergencias nunca lleva pinz, ni siquiera mientras carga.
   // Si lo sacaron del grupo (aunque fuera mientras miraba el viaje), el aviso tapa todo lo demás.
   if (expulsion) contenido = <AvisoExpulsion expulsion={expulsion} queryKey={claveDelViaje(sesion?.id, id)} />
-  else if (isPending) contenido = enEmergencias ? <p role="status">Cargando el viaje…</p> : <Cargando />
-  else if (error) {
-    contenido = enEmergencias ? (
-      <p role="alert" className="font-bold">No pudimos cargar el viaje. Si es urgente, llamá al 112 (en Argentina, al 911).</p>
-    ) : (
-      <NoCargo error={error} onReintentar={() => refetch()} />
+  else if (enEmergencias && (isPending || error)) {
+    contenido = (
+      <Suspense fallback={<p role="status">Cargando…</p>}>
+        <PantallaEmergencias viajeId={id} destino={null} />
+      </Suspense>
     )
-  } else {
+  } else if (isPending) contenido = <Cargando />
+  else if (error) contenido = <NoCargo error={error} onReintentar={() => refetch()} />
+  else {
     // La etapa sale de las fechas. El selector para mirar otra etapa existe solo en desarrollo.
     const etapa = import.meta.env.DEV && etapaElegida?.viajeId === viaje.id ? etapaElegida.etapa : etapaDelViaje(viaje)
     const contexto: ContextoViaje = { viaje, etapa }

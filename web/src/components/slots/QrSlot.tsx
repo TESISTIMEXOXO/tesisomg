@@ -14,8 +14,8 @@ export type QrSlotProps = {
 export function QrSlot({ valor, className = 'max-w-60' }: QrSlotProps) {
   return (
     <figure className={`flex w-full flex-col items-center gap-3 rounded-lg trazo bg-papel-elevado p-5 text-center shadow-dura ${className}`}>
-      <div className="w-full rounded-md bg-white p-3">
-        <QRCodeSVG value={valor} size={256} level="M" marginSize={0} bgColor="#ffffff" fgColor="#1c1b22" title="QR para unirse al viaje" className="block h-auto w-full" />
+      <div className="tema-claro w-full rounded-md bg-papel-elevado p-3 text-tinta">
+        <QRCodeSVG value={valor} size={256} level="M" marginSize={0} bgColor="transparent" fgColor="currentColor" title="QR para unirse al viaje" className="block h-auto w-full" />
       </div>
       <figcaption className="text-meta text-tinta-suave">Escanealo con la cámara del teléfono para sumarte.</figcaption>
     </figure>

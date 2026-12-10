@@ -4,6 +4,7 @@ import { ContrasenaSchema, contrasenaCoincide, hashearContrasena } from "../auth
 import { mandarCodigo, verificarCodigo, type ResultadoVerificacion } from "../auth/mail.js";
 import { googleConfigurado, identidadDesdeCodigo } from "../auth/oauth.js";
 import { abrirSesion, cerrarSesion, requiereSesion } from "../auth/sesion.js";
+import { IntentoIngreso, VENTANA_INTENTOS_MS } from "../modelos/IntentoIngreso.js";
 import { Usuario, usuarioPorEmail, usuarioPublico } from "../modelos/Usuario.js";
 
 export const rutasAuth = Router();
@@ -64,30 +65,46 @@ rutasAuth.post("/registro/verificar", async (req, res) => {
 
 /* ---------- Entrar con mail y contraseña ---------- */
 
+const MAX_FALLOS_POR_EMAIL = 5;
+const MAX_FALLOS_POR_IP = 20;
+
+/*
+ * Sin cuenta, sin contraseña o contraseña equivocada responden lo mismo y tardan lo mismo
+ * (se compara igual contra un hash de relleno): así nadie averigua qué mails tienen cuenta.
+ */
+const hashDeRelleno = hashearContrasena("relleno-para-igualar-tiempos-A");
+
 rutasAuth.post("/ingresar", async (req, res) => {
   const pedido = IngresoSchema.safeParse(req.body);
   if (!pedido.success) {
     res.status(400).json({ error: "datos-invalidos" });
     return;
   }
-  // Sin tope de intentos: a cada error se le dice qué pasó para que pueda corregirlo o cambiar la contraseña.
-  const usuario = await Usuario.findOne({ email: pedido.data.email.toLowerCase() });
-  if (!usuario) {
-    res.status(401).json({ error: "sin-cuenta" });
+  const email = pedido.data.email.toLowerCase();
+  const ip = req.ip ?? null;
+
+  const [delEmail, deLaIp] = await Promise.all([
+    IntentoIngreso.countDocuments({ email }),
+    ip ? IntentoIngreso.countDocuments({ ip }) : 0,
+  ]);
+  if (delEmail >= MAX_FALLOS_POR_EMAIL || deLaIp >= MAX_FALLOS_POR_IP) {
+    res.status(429).json({ error: "demasiados-intentos" });
     return;
   }
+
+  const usuario = await Usuario.findOne({ email });
+  const coincide = await contrasenaCoincide(pedido.data.contrasena, usuario?.contrasenaHash ?? (await hashDeRelleno));
+  if (!usuario?.contrasenaHash || !coincide) {
+    await IntentoIngreso.create({ email, ip, venceEn: new Date(Date.now() + VENTANA_INTENTOS_MS) });
+    res.status(401).json({ error: "credenciales-invalidas" });
+    return;
+  }
+  // El baneo se dice recién con la contraseña correcta: antes revelaría que la cuenta existe.
   if (usuario.baneado) {
     res.status(403).json({ error: "usuario-baneado" });
     return;
   }
-  if (!usuario.contrasenaHash) {
-    res.status(401).json({ error: "sin-contrasena" });
-    return;
-  }
-  if (!(await contrasenaCoincide(pedido.data.contrasena, usuario.contrasenaHash))) {
-    res.status(401).json({ error: "contrasena-incorrecta" });
-    return;
-  }
+  await IntentoIngreso.deleteMany({ email });
   await abrirSesion(res, usuario.id);
   res.json(usuarioPublico(usuario));
 });
@@ -135,6 +152,8 @@ rutasAuth.post("/recuperar/verificar", async (req, res) => {
     res.status(403).json({ error: "usuario-baneado" });
     return;
   }
+  // Con la contraseña nueva vuelve a tener todos sus intentos.
+  await IntentoIngreso.deleteMany({ email: resultado.email });
   await abrirSesion(res, usuario.id);
   res.json(usuarioPublico(usuario));
 });

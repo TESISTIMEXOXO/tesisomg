@@ -102,7 +102,7 @@ export function Funciones() {
         <Bajada className="lg:mb-2.5">Votaciones, plan, papeles y cuentas: cada cosa en su lugar y a la vista de todo el grupo.</Bajada>
       </div>
       <div className="mt-8 grid gap-5.5 lg:mt-15 lg:grid-cols-3 lg:gap-7">
-        <Card sobretitulo="Votaciones" titulo="Votan todos, gana uno." texto="La opción ganadora pasa sola al plan." className="bg-sol-tinte lg:col-span-2">
+        <Card sobretitulo="Votaciones" titulo="Votan todos, gana uno." texto="Cuando hay mayoría, la votación se cierra sola." className="bg-sol-tinte lg:col-span-2">
           <div className="flex max-w-140 flex-col gap-2 barras-se-llenan">
             <PollOption label="Cabaña Los Coihues" detail="Fede, Tomi y Pedro" votes={3} total={6} disabled />
             <PollOption label="Hostel del Lago" detail="Juan Cruz" votes={1} total={6} disabled />
@@ -139,7 +139,7 @@ export function Funciones() {
           </ol>
           <Asoma pinz="brujula" grados={10} size={96} />
         </Card>
-        <Card sobretitulo="Baúl" titulo="Los papeles, a mano." texto="Pasajes, vouchers y seguros, también sin señal." className="bg-coral-tinte">
+        <Card sobretitulo="Baúl" titulo="Los papeles, a mano." texto="Pasajes, vouchers y seguros, en un solo lugar." className="bg-coral-tinte">
           <ul className="flex flex-wrap gap-2">
             {DOCUMENTOS.map((documento) => (
               <li key={documento} className="rounded-full trazo bg-papel-elevado px-3.5 py-2 text-meta font-extrabold lg:text-etiqueta">

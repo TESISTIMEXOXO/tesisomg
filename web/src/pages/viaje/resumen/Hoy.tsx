@@ -1,6 +1,7 @@
 import { Briefcase, Route } from 'lucide-react'
 import { Cargando, NoCargo } from '../../../components/marca/Estados'
 import { TituloPantalla } from '../../../components/marca/TituloPantalla'
+import { seCruzaCon } from '../../../components/calendario/utilidades'
 import { MapaSlot } from '../../../components/slots/MapaSlot'
 import { ButtonLink } from '../../../components/ui/Button'
 import { ItineraryItem } from '../../../components/ui/ItineraryItem'
@@ -50,9 +51,14 @@ export function Hoy() {
           </p>
         )}
       </div>
-      {/* En desktop el mapa crece hasta el alto del itinerario y los botones bajan hasta su borde de abajo. */}
+      {/* En desktop el mapa crece con el itinerario; los botones van pegados a la lista, así un día corto no deja un hueco en el medio. */}
       <MapaSlot puntos={numerarParadas(hoy.puntos, pendientes)} personas={personasUbicadas} centro={centroMapa} className="lg:h-auto lg:min-h-90" />
-      <div className="mt-4 flex flex-col gap-4 lg:mt-0 lg:justify-between">
+      <div className="mt-4 flex flex-col gap-4 lg:mt-0">
+        {delDia.length === 0 && (
+          <p className="rounded-lg trazo bg-papel-elevado p-5 text-tinta-suave">
+            Hoy no hay nada en el plan. Lo que sumen en la Agenda para este día aparece acá.
+          </p>
+        )}
         <ol aria-label="El día">
           {delDia.map((item, i) => (
             <ItineraryItem
@@ -63,6 +69,7 @@ export function Hoy() {
               ubicacion={item.lat !== null && item.lng !== null ? { lat: item.lat, lng: item.lng } : null}
               done={item.hecha}
               current={item.id === idActual}
+              sePisa={seCruzaCon(item, hoy.items).length > 0}
               last={i === delDia.length - 1}
             />
           ))}

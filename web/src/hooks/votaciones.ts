@@ -46,3 +46,11 @@ export function useEliminarVotacion(viajeId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'votaciones'] }),
   })
 }
+
+export function useCerrarVotacion(viajeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ votacionId, opcionId }: { votacionId: string; opcionId: string }) => votaciones.cerrar(viajeId, votacionId, opcionId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'votaciones'] }),
+  })
+}

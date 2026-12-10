@@ -1,9 +1,9 @@
-import { CalendarDays, Clock, MapPin, Plus } from 'lucide-react'
+import { CalendarDays, Clock, MapPin, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Calendario } from '../../components/calendario/Calendario'
 import type { ActividadCalendario, TramoCalendario, VistaCalendario } from '../../components/calendario/tipos'
-import { ORDEN_TONOS, tramoDelDia } from '../../components/calendario/utilidades'
+import { finDe, horaDe, ORDEN_TONOS, seCruzaCon, tramoDelDia } from '../../components/calendario/utilidades'
 import { NoCargo } from '../../components/marca/Estados'
 import { TituloPantalla } from '../../components/marca/TituloPantalla'
 import { MapaSlot } from '../../components/slots/MapaSlot'
@@ -13,7 +13,7 @@ import { SelectorLugar } from '../../components/ui/SelectorLugar'
 import { TextField } from '../../components/ui/TextField'
 import { Ventana } from '../../components/ui/Ventana'
 import { useAhora } from '../../hooks/ahora'
-import { useAgregarActividad, useEnlaceCalendario, useExportarCalendario, useItinerario } from '../../hooks/itinerario'
+import { useAgregarActividad, useBorrarActividad, useEditarActividad, useEnlaceCalendario, useExportarCalendario, useItinerario } from '../../hooks/itinerario'
 import { useZonasHorarias } from '../../hooks/viajes'
 import { useViajeActual } from '../../layouts/contextoViaje'
 import { diaCorto, hoyISO, leerFecha, yaPaso } from '../../lib/fechas'
@@ -23,21 +23,27 @@ import type { EtapaViaje } from '../../types/viaje'
 import { DestinosYFechas } from './DestinosYFechas'
 import { puedeEditar } from './nombres'
 
-type ValoresIniciales = { fecha: string; hora: string }
+const VACIO = { fecha: '', hora: '', horaFin: '', titulo: '', lugar: '', lat: null as number | null, lng: null as number | null }
 
-type AgregarActividadProps = {
+type ValoresIniciales = Partial<typeof VACIO>
+
+type FormularioActividadProps = {
   viajeId: string
-  /** Con valores (tocar un horario vacío del calendario), el formulario abre con el día y la hora cargados. */
+  /** Con valores (tocar un horario vacío del calendario o editar una), el formulario abre con esos datos cargados. */
   iniciales: ValoresIniciales | null
+  /** La actividad que se está editando; null para una nueva. */
+  actividadId: string | null
+  /** Todas las del viaje, para avisar si la nueva se pisa con alguna. */
+  actividades: ActividadCalendario[]
   abierto: boolean
   onAbrir: () => void
   onCerrar: () => void
 }
 
-const VACIO = { fecha: '', hora: '', horaFin: '', titulo: '', lugar: '', lat: null as number | null, lng: null as number | null }
-
-function AgregarActividad({ viajeId, iniciales, abierto, onAbrir, onCerrar }: AgregarActividadProps) {
+function FormularioActividad({ viajeId, iniciales, actividadId, actividades, abierto, onAbrir, onCerrar }: FormularioActividadProps) {
   const agregar = useAgregarActividad(viajeId)
+  const editar = useEditarActividad(viajeId)
+  const guardar = actividadId ? editar : agregar
   const [datos, setDatos] = useState(() => ({ ...VACIO, ...iniciales }))
   const [error, setError] = useState<string>()
   const [errorHoraFin, setErrorHoraFin] = useState<string>()
@@ -73,15 +79,15 @@ function AgregarActividad({ viajeId, iniciales, abierto, onAbrir, onCerrar }: Ag
       return
     }
     setErrorLugar(undefined)
-    agregar.mutate(
-      { ...datos, horaFin: datos.horaFin || null, lugar: datos.lugar.trim() || null },
-      {
-        onSuccess: () => {
-          setDatos(VACIO)
-          onCerrar()
-        },
+    const actividad = { ...datos, horaFin: datos.horaFin || null, lugar: datos.lugar.trim() || null }
+    const alTerminar = {
+      onSuccess: () => {
+        setDatos(VACIO)
+        onCerrar()
       },
-    )
+    }
+    if (actividadId) editar.mutate({ actividadId, datos: actividad }, alTerminar)
+    else agregar.mutate(actividad, alTerminar)
   }
 
   if (!abierto) {
@@ -94,6 +100,7 @@ function AgregarActividad({ viajeId, iniciales, abierto, onAbrir, onCerrar }: Ag
 
   return (
     <form ref={formulario} onSubmit={enviar} noValidate className="flex scroll-mt-6 flex-col gap-4 rounded-lg trazo bg-papel-hundido p-5">
+      <h4 className="font-display text-titulo-2 font-black">{actividadId ? 'Editar actividad' : 'Nueva actividad'}</h4>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <CampoFecha label="Día" value={datos.fecha} onChange={(fecha) => cambiar('fecha', fecha)} />
         <TextField label="Hora" type="time" value={datos.hora} onChange={(evento) => cambiar('hora', evento.target.value)} />
@@ -129,14 +136,17 @@ function AgregarActividad({ viajeId, iniciales, abierto, onAbrir, onCerrar }: Ag
           setDatos((anteriores) => ({ ...anteriores, lugar: lugar.nombre, lat: lugar.lat, lng: lugar.lng }))
         }}
       />
-      {agregar.isError && (
+      {datos.fecha && datos.hora && (
+        <AvisoDeChoque choques={seCruzaCon({ id: actividadId, fecha: datos.fecha, hora: datos.hora, horaFin: datos.horaFin || null }, actividades)} cierre="Podés guardarla igual." />
+      )}
+      {guardar.isError && (
         <p role="alert" className="font-semibold text-negativo">
           No pudimos guardar la actividad. Revisá la conexión y probá de nuevo.
         </p>
       )}
       <div className="flex gap-3">
-        <Button type="submit" variant="secundario" disabled={agregar.isPending}>
-          Agregar
+        <Button type="submit" variant="secundario" disabled={guardar.isPending}>
+          {actividadId ? 'Guardar cambios' : 'Agregar'}
         </Button>
         <Button variant="fantasma" onClick={onCerrar}>
           Cancelar
@@ -146,8 +156,38 @@ function AgregarActividad({ viajeId, iniciales, abierto, onAbrir, onCerrar }: Ag
   )
 }
 
-/** Lo que se ve al tocar una actividad del calendario, con el atajo a su día. */
-function DetalleActividad({ actividad, onCerrar, onVerDia }: { actividad: ActividadCalendario | null; onCerrar: () => void; onVerDia: (fecha: string) => void }) {
+/** "18:00–19:00": sin hora de fin, la hora que le da el calendario. */
+function horario(actividad: Pick<ActividadCalendario, 'hora' | 'horaFin'>) {
+  return `${actividad.hora}–${horaDe(finDe(actividad))}`
+}
+
+/** No frena nada: a veces el grupo se divide a propósito. Solo avisa. */
+function AvisoDeChoque({ choques, cierre }: { choques: ActividadCalendario[]; cierre?: string }) {
+  if (choques.length === 0) return null
+  const nombres = choques.map((choque) => `“${choque.titulo}” (${horario(choque)})`)
+  const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`
+  return (
+    <p role="status" className="flex items-start gap-2 rounded-md trazo bg-sol-tinte px-4 py-3 font-semibold">
+      <TriangleAlert size={20} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
+      <span>
+        Se pisa con {lista}.{cierre && ` ${cierre}`}
+      </span>
+    </p>
+  )
+}
+
+type DetalleActividadProps = {
+  viajeId: string
+  actividad: ActividadCalendario | null
+  actividades: ActividadCalendario[]
+  /** Sin onEditar (lectores y Post-viaje), no hay editar ni borrar. */
+  onEditar?: (actividadId: string) => void
+  onCerrar: () => void
+  onVerDia: (fecha: string) => void
+}
+
+/** Lo que se ve al tocar una actividad del calendario, con el atajo a su día y, para quien edita, cambiarla o borrarla. */
+function DetalleActividad({ viajeId, actividad, actividades, onEditar, onCerrar, onVerDia }: DetalleActividadProps) {
   const ventana = useRef<HTMLDialogElement>(null)
   const idTitulo = useId()
 
@@ -175,20 +215,59 @@ function DetalleActividad({ actividad, onCerrar, onVerDia }: { actividad: Activi
               </p>
             )}
           </div>
-          <Button
-            variant="secundario"
-            icon={CalendarDays}
-            className="self-start"
-            onClick={() => {
-              onVerDia(actividad.fecha)
-              ventana.current?.close()
-            }}
-          >
-            Ver el día
-          </Button>
+          <AvisoDeChoque choques={seCruzaCon(actividad, actividades)} />
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="secundario"
+              icon={CalendarDays}
+              onClick={() => {
+                onVerDia(actividad.fecha)
+                ventana.current?.close()
+              }}
+            >
+              Ver el día
+            </Button>
+            {onEditar && (
+              <Button
+                variant="secundario"
+                icon={Pencil}
+                onClick={() => {
+                  onEditar(actividad.id)
+                  ventana.current?.close()
+                }}
+              >
+                Editar
+              </Button>
+            )}
+          </div>
+          {onEditar && <BorrarActividad key={actividad.id} viajeId={viajeId} actividadId={actividad.id} onBorrada={() => ventana.current?.close()} />}
         </div>
       )}
     </Ventana>
+  )
+}
+
+/** Borrar pide un segundo clic: la actividad sale del plan de todos y de los calendarios suscriptos. */
+function BorrarActividad({ viajeId, actividadId, onBorrada }: { viajeId: string; actividadId: string; onBorrada: () => void }) {
+  const borrar = useBorrarActividad(viajeId)
+  const [confirma, setConfirma] = useState(false)
+  return (
+    <div className="flex flex-col items-start gap-2 trazo-t pt-4">
+      <Button
+        variant="fantasma"
+        size="sm"
+        icon={Trash2}
+        disabled={borrar.isPending}
+        onClick={() => {
+          if (confirma) borrar.mutate(actividadId, { onSuccess: onBorrada })
+          else setConfirma(true)
+        }}
+      >
+        {confirma ? 'Sí, borrar la actividad' : 'Borrar actividad'}
+      </Button>
+      {confirma && <p className="text-meta text-tinta-suave">Sale del plan de todo el grupo y de los calendarios suscriptos.</p>}
+      {borrar.isError && <p role="alert" className="font-semibold text-negativo">No pudimos borrarla. Probá de nuevo.</p>}
+    </div>
   )
 }
 
@@ -222,7 +301,7 @@ export function Agenda() {
   const descargar = useExportarCalendario(viaje.id)
   const enlace = useEnlaceCalendario(viaje.id)
   const [parametros, setParametros] = useSearchParams()
-  const [formulario, setFormulario] = useState<{ abierto: boolean; iniciales: ValoresIniciales | null; vez: number }>({ abierto: false, iniciales: null, vez: 0 })
+  const [formulario, setFormulario] = useState<{ abierto: boolean; iniciales: ValoresIniciales | null; actividadId: string | null; vez: number }>({ abierto: false, iniciales: null, actividadId: null, vez: 0 })
   const [abierta, setAbierta] = useState<ActividadCalendario | null>(null)
   const soloLectura = etapa === 'post' || !puedeEditar(viaje.personas)
   const etapas = viaje.etapas.length
@@ -325,9 +404,18 @@ export function Agenda() {
     cambiar('vista', 'dia')
   }
 
-  function abrirFormulario(iniciales: ValoresIniciales | null) {
+  function abrirFormulario(iniciales: ValoresIniciales | null, actividadId: string | null = null) {
     // "vez" remonta el formulario: así toma los valores nuevos aunque ya estuviera abierto.
-    setFormulario((anterior) => ({ abierto: true, iniciales, vez: anterior.vez + 1 }))
+    setFormulario((anterior) => ({ abierto: true, iniciales, actividadId, vez: anterior.vez + 1 }))
+  }
+
+  function editarActividad(actividadId: string) {
+    const actividad = datos.find((item) => item.id === actividadId)
+    if (!actividad) return
+    abrirFormulario(
+      { fecha: actividad.fecha, hora: actividad.hora, horaFin: actividad.horaFin ?? '', titulo: actividad.titulo, lugar: actividad.lugar ?? '', lat: actividad.lat, lng: actividad.lng },
+      actividadId,
+    )
   }
 
   /*
@@ -389,20 +477,22 @@ export function Agenda() {
             <p className="text-meta text-tinta-suave">Horarios en hora local de {etapas[destinoDelDia]?.destino}</p>
           )}
           {!soloLectura && (
-            <AgregarActividad
+            <FormularioActividad
               key={formulario.vez}
               viajeId={viaje.id}
               iniciales={formulario.iniciales}
+              actividadId={formulario.actividadId}
+              actividades={actividades}
               abierto={formulario.abierto}
               onAbrir={() => abrirFormulario(null)}
-              onCerrar={() => setFormulario((anterior) => ({ ...anterior, abierto: false, iniciales: null }))}
+              onCerrar={() => setFormulario((anterior) => ({ ...anterior, abierto: false, iniciales: null, actividadId: null }))}
             />
           )}
         </section>
 
         <DestinosYFechas viaje={viaje} soloLectura={soloLectura} />
       </div>
-      <DetalleActividad actividad={abierta} onCerrar={() => setAbierta(null)} onVerDia={verDia} />
+      <DetalleActividad viajeId={viaje.id} actividad={abierta} actividades={actividades} onEditar={soloLectura ? undefined : editarActividad} onCerrar={() => setAbierta(null)} onVerDia={verDia} />
     </>
   )
 }

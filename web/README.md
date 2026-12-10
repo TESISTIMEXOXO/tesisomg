@@ -2,7 +2,7 @@
 
 La web de Pinz: la landing pública y la app para organizar viajes en grupo (Previaje, Viaje y Post-viaje). Este README es el mapa del frontend: sirve para saber **dónde se cambia cada cosa** sin leer el código.
 
-El frontend todavía no tiene lógica de negocio. Cada pantalla pide sus datos a una capa de **servicios** que hoy devuelve datos de ejemplo, y las partes que dependen del backend o de una librería que no está (mapa, saldos, login, archivos, comprobante y QR) son **slots**: contenedores con su contrato listo para conectar.
+El frontend no tiene lógica de negocio: cada pantalla pide sus datos con un hook de React Query, el hook llama a un **servicio** y el servicio le pide a la API con `pedir()` (`lib/api.ts`). Las partes que dependen de una librería o de un cálculo del backend (mapa, saldos, login, archivos, comprobante y QR) son **slots**: componentes con un contrato de props tipado.
 
 ## 1. Cómo se levanta
 
@@ -32,9 +32,11 @@ Solo se usa lo que está en `package.json`, en la versión del lockfile. No se s
 | Datos | `@tanstack/react-query` | 5.104.5 |
 | Contratos | `zod` | 4.6.7 |
 | Íconos | `lucide-react`, siempre con `strokeWidth={2}` | 1.61.0 |
+| Mapa | `leaflet` + `react-leaflet`, solo dentro de `MapaSlot` (se carga aparte, con su CSS) | 1.9.4 / 5.0.0 |
+| QR | `qrcode.react`, solo dentro de `QrSlot` | 4.2.0 |
 | Lint | `eslint` 10 con `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh` y `globals` | 10.13.0 |
 
-No hay librería de animación, mapas, QR ni gráficos: el movimiento es CSS y lo demás son slots.
+No hay librería de animación ni de gráficos: el movimiento es CSS.
 
 ## 3. Estructura
 
@@ -46,7 +48,7 @@ web/
     favicon.svg         el ícono de la pestaña: un pinz genérico coral
     fonts/              Archivo y Figtree en woff2, con sus licencias OFL
   src/
-    main.tsx            QueryClientProvider + RouterProvider
+    main.tsx            QueryClientProvider + RouterProvider. Ante cualquier 401 (sesión vencida) vacía la sesión en caché y ConSesion manda a /ingresar; los 4xx no se reintentan
     router.tsx          todas las rutas; cada pantalla se carga aparte (lazy)
     styles/
       index.css         Tailwind, @theme con los tokens, @font-face, utilidades de trazo y base
@@ -70,15 +72,14 @@ web/
       AdminLayout       solo para la superadmin: la marca, el botón de modo oscuro (dura la sesión: esta cuenta no guarda perfil), "Cerrar sesión" y el panel. Sin viajes, sin + y sin perfil
       ViajeLayout       dentro de un viaje: encabezado de etapa, BottomNav con SOS (Emergencias), botón de gasto
       BarraSuperior     la marca (a Mis viajes), tu pin (a tu perfil) y el +, en la app y dentro de un viaje. En etapa Viaje suma, antes del pin, el botón de CompartirUbicacion
-      MenuAgregar       el + naranja de la barra: despliega "Armar un viaje" y "Unirme con código" (se abre y se cierra animado: queda montado e `inert` mientras está cerrado), y cada uno se abre en una Ventana con FormularioViaje o FormularioCodigo (los mismos de /viajes/nuevo y /unirse)
+      MenuAgregar       el + naranja de la barra: despliega "Armar un viaje" y "Unirme con código" (se abre y se cierra animado: queda montado e `inert` mientras está cerrado), y cada uno se abre en una Ventana con FormularioViaje o FormularioCodigo (los mismos de /viajes/nuevo y /unirse). FormularioViaje es lazy y se empieza a bajar al tocar el +: trae el mapa y no tiene que ir en el bundle de entrada
       EncabezadoViaje   nombre, fechas, avatares (abren Grupo), "Salir del viaje" en rojo, solo en Grupo (`pages/viaje/SalirDelViaje.tsx`, confirma en una `Ventana`), "Editar viaje" (lleva a Grupo; no lo ven los lectores; ya en Grupo, en su lugar aparece "Volver al viaje", que lleva a Inicio y lo ven todos), caminos sutiles de fondo y, solo en dev, el StageSwitch
       contextoViaje.ts  useViajeActual(): el viaje y la etapa que se está mirando
     pages/              una carpeta por pantalla (ver la tabla de abajo)
     types/              esquemas zod por entidad: el contrato con el backend
-    services/           una función async por operación; hoy devuelven los mocks
+    services/           una función async por operación, que llama a la API con pedir()
     hooks/              React Query sobre cada servicio; las pantallas solo usan hooks. `ahora.ts`: la hora, renovada cada minuto. `escalaMarcadores.ts`: cuánto se achican los marcadores del mapa según el zoom
-    mocks/datos.ts      todos los datos de ejemplo ("Bariloche con los chicos")
-    lib/                etapa (por fechas), fechas, moneda ($ 48.200), saldos, textos, guardarArchivo, zonasHorarias, paradas (numera las actividades pendientes del mapa), pinzDelTest (guarda el resultado del test hasta Bienvenida) y el camino de la landing
+    lib/                api (pedir, ErrorApi), mensajeDeError (qué texto ver ante un error), erroresCuentas (los códigos de Cuentas y del grupo), etapa (por fechas), fechas, moneda ($ 48.200), saldos, textos, guardarArchivo, zonasHorarias, paradas (numera las actividades pendientes del mapa), pinzDelTest (guarda el resultado del test hasta Bienvenida) y el camino de la landing
 ```
 
 ## 4. Pantallas
@@ -86,7 +87,7 @@ web/
 | Ruta | Archivo | Qué usa |
 | --- | --- | --- |
 | `/` | `pages/landing/Landing.tsx` (una sección por archivo en la misma carpeta; ver "La landing") | `Camino`, `Pin`, `Logo`, `Button`, `PollOption`, `BalanceRow`, `ItineraryItem`, `AvatarStack` |
-| `/ingresar` | `pages/ingresar/Ingresar.tsx`, una `Ventana` sobre la landing: es ruta hija de `Landing` y al cerrarla vuelve a `/` (bypass temporal: en desarrollo, cualquier proveedor lleva a `/viajes`). Con `?paso=ingreso` abre directo en "Iniciá sesión", que también ofrece "Iniciar con Google". Si el mail no tiene cuenta o la contraseña no coincide, dice lo mismo: "El mail o la contraseña son incorrectos" | `AuthSlot`, `CampoContrasena`, `useIngresar` |
+| `/ingresar` | `pages/ingresar/Ingresar.tsx`, una `Ventana` sobre la landing: es ruta hija de `Landing` y al cerrarla vuelve a `/`. Con `?paso=ingreso` abre directo en "Iniciá sesión", que también ofrece "Iniciar con Google". La API responde lo mismo (`credenciales-invalidas`) si el mail no tiene cuenta, si es solo de Google o si la contraseña no coincide, y a los 5 fallos en 15 minutos frena ese mail (`demasiados-intentos`, 429); la pantalla tiene un texto para cada caso | `AuthSlot`, `CampoContrasena`, `useIngresar` |
 | `/test` | `pages/test/TestPinz.tsx`, otra `Ventana` sobre la landing y sin cuenta: tres preguntas y el pinz que salió. "Quiero ser …" guarda el resultado en la pestaña (`lib/pinzDelTest.ts`) y lleva a `/ingresar`. Las preguntas y el puntaje están en `pinz/test.ts`; en un empate gana la última respuesta | `Pin`, `Button`, `CaminosDeLaVentana` |
 | `/bienvenida` | `pages/bienvenida/Bienvenida.tsx`. Si la persona hizo el test, llega con ese pinz elegido | `TextField`, `Chip`, `ElegirPinz`, `useGuardarPerfil` |
 | `/unirse` | `pages/unirse/Unirse.tsx`, con `FormularioCodigo.tsx` (el mismo formulario que abre el + de la barra en una ventana) | `TextField`, `Button` |
@@ -96,17 +97,17 @@ web/
 | `/viajes/nuevo` | `pages/viajes/NuevoViaje.tsx`, con `FormularioViaje.tsx` (el mismo formulario que abre el + de la barra en una ventana, sin la vista previa). Al crear el viaje, lleva a él | `TextField`, `TripCard` (vista previa en desktop), `useCrearViaje` |
 | `/vos` | `pages/vos/Vos.tsx`. Arriba, de ancho completo, `TuPinz.tsx`: tu nombre y tu pinz en su tinte, con su descripción y la sección que acompaña. "Cambiar tu pinz" abre una `Ventana` con `ElegirPinz` y guarda ahí mismo. Debajo, cuatro tarjetas en 2×2: preferencias, documentos, lugares y apariencia. `datosDelPerfil.ts` arma el perfil completo para guardar un solo cambio | `Pin`, `ElegirPinz`, `Ventana`, `Tarjeta`, `ArchivosSlot`, `VistaArchivo`, `usePerfil`, `useGuardarPerfil`, `useDocumentosPersonales` |
 | `/viajes/:id` | `pages/viaje/resumen/Resumen.tsx` → `ResumenPrevaje`, `Hoy` o `ResumenPostViaje` según la etapa. En Previaje, `PorDecidir.tsx` muestra todas las votaciones abiertas: completas las que te faltan votar y, en una lista corta ("También abiertas"), las que ya votaste, con quién falta | `PorDecidir`, `TarjetaVotacion`, `PinzNote` (tip), `MapaSlot`, `ItineraryItem`, `SaldosSlot` |
-| `/viajes/:id/agenda` | `pages/viaje/Agenda.tsx`. Abre en el próximo día con actividades; en semana y mes se pintan los días que tienen actividades y el elegido lleva un anillo. En el día, lo que viene va de lo más próximo a lo más lejano y lo que ya pasó se tilda solo (`useAhora`, cada minuto) y baja al final. Las horas son las del destino de ese día: el último destino que ya empezó según sus fechas, con su zona horaria (`useZonasHorarias` + `lib/zonasHorarias.ts`: país por `/lugares/pais` y, en países con varias zonas, la ciudad de referencia más cercana). Sin zona conocida, vale la hora del dispositivo | `ItineraryItem`, `MapaSlot`, `useItinerario`, `useAhora`, `useZonasHorarias` |
-| `/viajes/:id/listas` | `pages/viaje/Listas.tsx`, sin título de pantalla: arranca en "Votaciones grupales" (abiertas y, plegadas, las cerradas), sigue "Checklist" y "Requisitos". Quien organiza ve un lápiz en cada votación abierta (salvo en Post-viaje) que abre `EditarVotacion.tsx`: cambia la pregunta y las opciones, saca opciones o borra la votación | `TarjetaVotacion`, `useVotaciones`, `useEditarVotacion`, `useEliminarVotacion`, `useTareas`, `useRequisitos` |
-| `/viajes/:id/cuentas` | `pages/viaje/Cuentas.tsx` | `SaldosSlot`, `ComprobanteSlot`, `Chip`, `useGastos`, `useSaldos`, `useAgregarGasto` |
-| `/viajes/:id/baul` | `pages/viaje/Baul.tsx` | `ArchivosSlot`, `VistaArchivo`, `Chip`, `useTareas`, `useRequisitos`, `useDocumentos` |
+| `/viajes/:id/agenda` | `pages/viaje/Agenda.tsx`. Abre en el próximo día con actividades; en semana y mes se pintan los días que tienen actividades y el elegido lleva un anillo. En el día, lo que viene va de lo más próximo a lo más lejano y lo que ya pasó se tilda solo (`useAhora`, cada minuto) y baja al final. Las horas son las del destino de ese día: el último destino que ya empezó según sus fechas, con su zona horaria (`useZonasHorarias` + `lib/zonasHorarias.ts`: país por `/lugares/pais` y, en países con varias zonas, la ciudad de referencia más cercana). Sin zona conocida, vale la hora del dispositivo. Tocar una actividad abre su detalle: "Ver el día" y, para quien edita, "Editar" (abre `FormularioActividad` con sus datos) y "Borrar actividad" (pide un segundo clic). Si una actividad se pisa con otra del mismo día (`seCruzaCon` en `components/calendario/utilidades.ts`; sin hora de fin cuenta una hora), lo avisan el formulario antes de guardar y el detalle, sin bloquear. En Hoy, el aviso del día lo arma la API con la misma regla | `ItineraryItem`, `MapaSlot`, `useItinerario`, `useAgregarActividad`, `useEditarActividad`, `useBorrarActividad`, `useAhora`, `useZonasHorarias` |
+| `/viajes/:id/listas` | `pages/viaje/Listas.tsx`, sin título de pantalla: arranca en "Votaciones grupales" (abiertas y, plegadas, las cerradas), sigue "Checklist" (`Checklists.tsx`: al borrar un ítem queda "Deshacer" 5 segundos antes de mandarlo a la API) y "Requisitos" (quien edita los agrega y los borra; cada persona marca el suyo; los lectores no ven la tarjeta vacía). Quien organiza ve un lápiz en cada votación abierta (salvo en Post-viaje) que abre `EditarVotacion.tsx`: cambia la pregunta y las opciones, saca opciones, la cierra a mano eligiendo entre las más votadas (desempate) o la borra | `TarjetaVotacion`, `useVotaciones`, `useEditarVotacion`, `useEliminarVotacion`, `useCerrarVotacion`, `useRequisitos`, `useCrearRequisito`, `useBorrarRequisito` |
+| `/viajes/:id/cuentas` | `pages/viaje/Cuentas.tsx`. "Simplificar cuentas" (`SimplificarCuentas.tsx`, también en el Resumen post-viaje) pide un segundo clic porque no se puede deshacer | `SaldosSlot`, `ComprobanteSlot`, `Chip`, `useGastos`, `useSaldos`, `useAgregarGasto` |
+| `/viajes/:id/baul` | `pages/viaje/Baul.tsx`. Vacío, el título es "Los papeles del viaje" y explica para qué sirve; con archivos, "Todo guardado". Cada documento se puede borrar si la API dice `puedeBorrar` (quien lo subió o quien organiza) | `ArchivosSlot`, `VistaArchivo`, `useDocumentos`, `useSubirDocumento`, `useBorrarDocumento` |
 | `/viajes/:id/grupo` | `pages/viaje/Grupo.tsx`: se abre desde los avatares o desde "Editar viaje" del encabezado. Arriba, "Destinos y fechas" (`DestinosYFechas.tsx`, el mismo bloque que en Agenda). "Quiénes van" y "Últimos movimientos" bajan con scroll: en mobile con un tope, en desktop repartiéndose mitad y mitad el alto de "Invitar al grupo" y "Repetir el viaje" | `AvatarStack`, `QrSlot`, `useInvitacionGrupo`, `useMovimientos` |
-| `/viajes/:id/emergencias` | `pages/viaje/Emergencias.tsx` (sin pinz, nunca) | `useEmergencias` |
-| `*` | `pages/NoEncontrada.tsx` | `PinzNote` (error, genérico) |
+| `/viajes/:id/emergencias` | `pages/viaje/Emergencias.tsx` (sin pinz, nunca). Los números por país están en `lib/paises.ts`, así que `PantallaEmergencias` anda aunque el viaje no cargue: `ViajeLayout` la muestra sin destino mientras carga o si falla. En desktop va en dos columnas: a la izquierda ubicación y teléfonos, a la derecha embajada, precauciones y Cancillería (abiertas; en el celular, plegadas) | `useEmergencias`, `usePaisEn`, `useUbicacionActual` |
+| `*` | `pages/NoEncontrada.tsx`: con sesión vuelve a Mis viajes; sin sesión, al inicio | `PinzNote` (error, genérico), `useSesion` |
 
-Cada pantalla resuelve sus estados de carga, vacío y error con `Cargando`, `NoCargo` y `PinzNote`, usando el pinz de su sección (Brújula en Agenda, Valija en Listas, Vuelto en Cuentas, Postal en el Baúl, Siesta en Hoy, Postal en Post-viaje). Los errores van con el genérico.
+Cada pantalla resuelve sus estados de carga, vacío y error con `Cargando`, `NoCargo` y `PinzNote`, usando el pinz de su sección (Brújula en Agenda, Valija en Listas, Vuelto en Cuentas, Postal en el Baúl, Siesta en Hoy, Postal en Post-viaje). Los errores van con el genérico. `NoCargo` nunca muestra el mensaje técnico: el texto sale de `mensajeDeError` (`lib/mensajeDeError.ts`) según el status, y si reintentar no sirve (403, 404, 410) ofrece volver a Mis viajes.
 
-**Agregar gasto:** `pages/viaje/IrAAgregarGasto.tsx` está en la tarjeta de saldos de las tres etapas y lleva a `cuentas#nuevo-gasto`; el formulario baja solo y enfoca el primer campo. En etapa Viaje hay además un atajo fijo: en desktop flota abajo a la derecha (`ViajeLayout`) y en mobile es un botón redondo debajo de "Editar viaje" en el encabezado (`EncabezadoViaje`, no lo ven los lectores).
+**Agregar gasto:** `pages/viaje/IrAAgregarGasto.tsx` está en la tarjeta de saldos de los resúmenes (Previaje y Post-viaje) y lleva a `cuentas#nuevo-gasto` (en Cuentas no va: el formulario ya está en la pantalla); el formulario baja solo y enfoca el primer campo. En etapa Viaje hay además un atajo fijo: en desktop flota abajo a la derecha (`ViajeLayout`) y en mobile es un botón redondo debajo de "Editar viaje" en el encabezado (`EncabezadoViaje`, no lo ven los lectores).
 
 **La etapa** se calcula en `lib/etapa.ts` (`etapaDelViaje`): antes de la ida es Previaje, entre la ida y la vuelta es Viaje y después es Post-viaje. La etapa cambia sola con las fechas. El `StageSwitch` del encabezado, que deja mirar otra etapa, aparece solo en desarrollo (`import.meta.env.DEV`). Al lado de su etiqueta abajo a la derecha del encabezado hay un ojo casi transparente que lo oculta y lo vuelve a mostrar, para ver el encabezado como lo ve el público.
 
@@ -207,91 +208,46 @@ La ruta celeste que recorre la página por detrás del contenido y termina en un
 
 ### Servicios
 
-Cada archivo de `src/services/` es un dominio. Las lecturas validan la respuesta con su esquema zod; las escrituras hoy pasan por `sinBackend()`, que espera, muestra en consola lo que se mandaría (`[sin backend] …`) y no cambia ningún dato.
+Cada archivo de `src/services/` es un dominio y cada función es una operación. Todas llaman a `pedir(ruta, { method, body, schema })` de `lib/api.ts`, que manda la cookie de sesión, valida la respuesta con el esquema zod y, si la API responde con error, tira un `ErrorApi` con el `status` y el cuerpo (`{ error: 'codigo' }`). La URL base es `VITE_API_URL`.
 
-| Servicio | Firma | Responde |
-| --- | --- | --- |
-| `viajes` | `listar()` | `Viaje[]` |
-| | `obtener(id)` | `Viaje` |
-| | `resumen(id)` | `ResumenViaje` |
-| | `crear(datos: NuevoViaje)` | — |
-| | `verInvitacion(codigo)` | `Invitacion` |
-| | `unirse(codigo)` | — |
-| | `emergencias(id)` | `Emergencias` |
-| `perfil` | `obtener()` | `Perfil` |
-| | `guardar(datos: DatosPerfil)` | — |
-| `votaciones` | `listar(viajeId)` | `Votacion[]` |
-| | `votar(viajeId, votacionId, opcionId)` | — |
-| | `proponer(viajeId, datos: NuevaOpcion)` | — |
-| | `editar(viajeId, votacionId, datos: EditarVotacion)` (solo organizadores) | `Votacion` |
-| | `eliminar(viajeId, votacionId)` (solo organizadores) | — |
-| `itinerario` | `listar(viajeId)` | `ItemItinerario[]` |
-| | `hoy(viajeId)` | `Hoy` |
-| | `agregar(viajeId, datos: NuevoItemItinerario)` | — |
-| | `exportarCalendario(viajeId)` | archivo .ics |
-| `gastos` | `listar(viajeId)` | `Gasto[]` |
-| | `saldos(viajeId)` | `Saldos` |
-| | `agregar(viajeId, datos: NuevoGasto)` | — |
-| | `registrarPago(viajeId, personaId)` | — |
-| | `simplificar(viajeId)` | — |
-| | `leerComprobante(viajeId, archivo)` | — |
-| `baul` | `tareas(viajeId)` | `Tarea[]` |
-| | `requisitos(viajeId)` | `Requisito[]` |
-| | `documentos(viajeId)` / `documentosPersonales()` | `Documento[]` |
-| | `marcarTarea(viajeId, tareaId, hecha)` | — |
-| | `agregarTarea(viajeId, datos: NuevaTarea)` | — |
-| | `subirDocumento(viajeId, archivo)` / `subirDocumentoPersonal(archivo)` | — |
-| | `archivoDocumento(id)` | `File` (con nombre y tipo), para `VistaArchivo` |
-| `grupo` | `invitacion(viajeId)` | `InvitacionGrupo` |
-| | `movimientos(viajeId)` | `Movimiento[]` |
-| | `invitarPorMail(viajeId, mail)` | — |
-| | `cambiarRol(viajeId, personaId, rol)` | — |
-| | `salir(viajeId)` | — |
-| | `repetir(viajeId, modo)` | — |
-| `auth` | `ingresar(proveedor)`, `cerrarSesion()` | `useCerrarSesion` limpia la caché y vuelve a `/` |
+| Servicio | Funciones |
+| --- | --- |
+| `auth` | `obtenerSesion`, `entrarConGoogle`, `registrar`, `verificarRegistro`, `ingresarConContrasena`, `pedirRecuperar`, `recuperar`, `cerrarSesion` |
+| `perfil` | `obtener`, `guardar` |
+| `viajes` | `listar`, `obtener`, `resumen`, `crear`, `actualizarEtapas`, `buscarLugares`, `paisEn`, `verInvitacion`, `unirse`, `emergencias`, `listarSacados`, `ocultar` |
+| `votaciones` | `listar`, `crear`, `proponer`, `votar`, `editar`, `eliminar`, `cerrar` |
+| `itinerario` | `listar`, `hoy`, `agregar`, `editar`, `borrar`, `exportarCalendario`, `enlaceCalendario` |
+| `gastos` | `listar`, `agregar`, `editar`, `borrar`, `saldos`, `simplificar`, `pagos`, `registrarPago`, `confirmarPago`, `rechazarPago`, `leerComprobante` |
+| `listas` | `listas`, `crearLista`, `editarLista`, `borrarLista`, `agregarItem`, `marcarItem`, `borrarItem` |
+| `baul` | `requisitos`, `crearRequisito`, `marcarRequisito`, `borrarRequisito`, `documentos`, `documentosPersonales`, `subirDocumento`, `subirDocumentoPersonal`, `archivoDocumento`, `borrarDocumento` |
+| `grupo` | `invitacion`, `movimientos`, `invitarPorMail`, `cambiarRol`, `salir`, `echar`, `repetir` |
+| `ubicaciones` | `listar`, `actualizar`, `dejarDeCompartir` |
+| `contacto` | `enviarConsulta` |
+| `admin` | `resumen`, `consultas`, `cambiarEstadoConsulta`, `responderConsulta`, `respuestas`, `eliminarConsulta`, `usuarios`, `cambiarBaneoUsuario`, `viajes` |
 
-Los esquemas están en `src/types/` con el mismo nombre que el tipo (`ViajeSchema`, `SaldosSchema`…). La `api` también usa zod 4, así que se pueden compartir.
+Los esquemas están en `src/types/` con el mismo nombre que el tipo (`ViajeSchema`, `SaldosSchema`…). La `api` también usa zod 4.
 
-**Para conectar un servicio**, se cambia solo el cuerpo de la función. La firma, el hook y la pantalla quedan igual. Por ejemplo, en `services/viajes.ts`:
-
-```ts
-// Hoy
-export async function listar() {
-  await demora()
-  return z.array(ViajeSchema).parse(viajes)
-}
-
-// Con backend
-const API = import.meta.env.VITE_API_URL
-
-export async function listar() {
-  const respuesta = await fetch(`${API}/viajes`, { credentials: 'include' })
-  if (!respuesta.ok) throw new Error('No pudimos cargar tus viajes.')
-  return z.array(ViajeSchema).parse(await respuesta.json())
-}
-```
-
-Una escritura igual: `crear(datos)` pasa de `sinBackend('viajes.crear', datos)` a un `fetch` con `method: 'POST'` y `body: JSON.stringify(datos)`. El mensaje de los `Error` es lo que la pantalla le muestra a la persona, así que va con voseo. Cuando no quede ningún servicio usando `mocks/datos.ts`, la carpeta `mocks/` se borra.
+**Errores:** el mensaje de `ErrorApi` es técnico (`GET /viajes/abc respondió 404`) y nunca se muestra. Para cargar, `NoCargo` usa `mensajeDeError`. Para las acciones, cada pantalla traduce el código del cuerpo (`mensajeDeCuentas`, `mensajeAlSalir`, `mensajeAlEchar` en `lib/erroresCuentas.ts`) o muestra un texto propio con voseo.
 
 ### Slots
 
 | Slot | Archivo | Recibe | Emite | Dónde se monta |
 | --- | --- | --- | --- | --- |
 | Mapa | `components/slots/MapaSlot.tsx` (las actividades que faltan se dibujan con `CapaActividades.tsx` como pins numerados por inmediatez, el 1 en coral; las que ya pasaron no van. La pantalla las numera con `numerarParadas` de `lib/paradas.ts`. Cada persona se dibuja con `CapaPersonas.tsx`: su pinz, o el genérico si no eligió, con su nombre abajo. Todos los marcadores se achican al alejar el mapa. Los globitos que se abren al tocar un marcador usan `PopupMapa.tsx`, con la tipografía de la app. Arriba a la derecha, un botón por persona centra el mapa en ella) | `puntos: { id, nombre, lat, lng, tipo, orden? }[]`, `personas: { id, nombre, pinz, lat, lng }[]`, `contenedorRef`, `alto` | `onSeleccionarPunto(id)` | `pages/viaje/resumen/Hoy.tsx`, `pages/viaje/Agenda.tsx` |
-| Saldos | `components/slots/SaldosSlot.tsx` | `saldos: { persona, monto }[]` ya calculados (o `null`), `moneda` | `onRegistrarPago(personaId)` | `pages/viaje/Cuentas.tsx`, `pages/viaje/resumen/ResumenPostViaje.tsx` |
+| Saldos | `components/slots/SaldosSlot.tsx` | `saldos: { persona, monto }[]` ya calculados (o `null`), `moneda`, `pagando` (apaga "Pagar" mientras se avisa un pago) | `onRegistrarPago(personaId)` | `pages/viaje/Cuentas.tsx`, `pages/viaje/resumen/ResumenPostViaje.tsx` |
 | Auth | `components/slots/AuthSlot.tsx` | `estado` (`listo` · `cargando` · `error`) | `onElegirProveedor('google' \| 'mail')` | `pages/ingresar/Ingresar.tsx` |
-| Archivos | `components/slots/ArchivosSlot.tsx` | `archivos: { id, nombre, tipo, tamano }[]`, `ayuda` | `onSubir(archivo)`, `onAbrir(archivo)` | `pages/viaje/Baul.tsx`, `pages/vos/Vos.tsx` |
+| Archivos | `components/slots/ArchivosSlot.tsx` | `archivos: { id, nombre, tipo, tamano, puedeBorrar }[]`, `ayuda`, `borrando` | `onSubir(archivo)`, `onAbrir(archivo)`, `onBorrar(archivo)` (opcional; pide un segundo clic) | `pages/viaje/Baul.tsx`, `pages/vos/Vos.tsx` |
 | Comprobante | `components/slots/ComprobanteSlot.tsx` | — | `onEscanear(archivo)` | `pages/viaje/Cuentas.tsx` |
 | QR | `components/slots/QrSlot.tsx` | `valor` (link de invitación), `className` (tamaño; en Grupo, `max-w-72`) | — | `pages/viaje/Grupo.tsx` |
 | Compartir ubicación | `components/slots/CompartirUbicacion.tsx` | `viajeId` | manda tu posición cada 30 s con `useEnviarUbicacion` hasta que se apaga (`useDejarDeCompartir`) | `layouts/ViajeLayout.tsx` (en la `BarraSuperior`, solo en etapa Viaje) |
 
-Mientras no estén conectados, muestran `EsperaSlot`: un recuadro punteado que dice qué va ahí. Nunca simulan el contenido real. La librería de mapas se monta en el elemento de `contenedorRef`, que tiene tamaño fijo. El cálculo de saldos lo hace siempre el backend; el front solo los ordena (primero lo que tenés que poner, después lo que te deben, al final con quién estás a mano).
+Cuando les falta el dato (el mapa sin destino, los saldos sin respuesta) muestran `EsperaSlot`: un recuadro punteado que dice qué va ahí. Nunca simulan el contenido real. Los marcadores del mapa toman los colores de los tokens con clases (`fill-coral stroke-contorno`) y el QR es siempre tinta sobre blanco (`tema-claro`), también en modo oscuro. El cálculo de saldos lo hace siempre el backend; el front solo los ordena (primero lo que tenés que poner, después lo que te deben, al final con quién estás a mano).
 
 ## 10. Convenciones
 
 - **Nombres:** los del dominio van en español (`viaje`, `gasto`, `saldo`, `votacion`). Los componentes del design system conservan su nombre y sus props (`Button`, `variant`).
 - **Tipos:** sin `any`. Los datos de dominio se tipan con `z.infer` de sus esquemas.
-- **Pantallas:** solo usan hooks, nunca servicios ni mocks directo. Los botones que disparan algo del backend llaman a un hook de mutación.
+- **Pantallas:** solo usan hooks, nunca servicios directo. Los botones que disparan algo del backend llaman a un hook de mutación.
 - **Comentarios:** solo cuando explican un porqué que el código no dice.
 - **Accesibilidad:**
   - HTML semántico y foco visible: `outline` de 3px en tinta, ya en la base.
@@ -305,23 +261,13 @@ Mientras no estén conectados, muestran `EsperaSlot`: un recuadro punteado que d
 
 ## 11. Pendientes
 
-- **"Escribinos"** en la landing (`pages/landing/Preguntas.tsx`): falta definir el canal de contacto (mail o formulario). Hasta entonces el botón está deshabilitado.
+- **Aviso de cambio de huso (HU-11):** el aviso de choques ya está; el de cambio de zona horaria entre destinos, no.
+- **Pagar con alias o CBU (HU-18):** sin definir.
 - **Privacidad y Términos:** el diseño los pone en el pie de la landing, pero todavía no hay páginas. Se suman a `Pie.tsx` cuando existan.
-- **Mapa, QR, lectura de comprobantes, login y archivos:** son slots. Esperan la librería o el backend.
-- **Últimos movimientos:** `api/` manda `cuando` armado y solo en horas, y `cuandoEnDias` (`lib/fechas.ts`) lo pasa a días leyendo ese texto. Lo prolijo es que el backend mande la fecha o el texto final; ahí se borra esa función.
-- **Roles:** son tres, Organizador, Miembro y Solo lectura (en el contrato, `organizador`, `miembro` y `lector`). Quien organiza los cambia desde Grupo (HU-08). `esOrganizador` y `puedeEditar` (`pages/viaje/nombres.ts`) deciden qué se ve.
-- **Editar y borrar votaciones:** el frontend llama a `PATCH /viajes/:id/votaciones/:votacionId` (con `{ pregunta, opciones: [{ id, nombre }] }`; las opciones que no vienen se borran con sus votos) y a `DELETE` en la misma ruta. `api/` todavía no tiene esas rutas: tienen que responder 403 si quien pide no es organizador.
-- **Funciones sin flujo propio todavía:**
-  - Recuperar acceso (HU-03).
-  - División por consumo con propina (HU-15).
-  - Pagar con alias o CBU (HU-18).
-  - "Cómo llegar" con la app de mapas (HU-23).
-  - Ubicación en vivo (HU-24).
-- **Sin backend, nada cambia:** las mutaciones no cambian los datos de ejemplo. Al votar o cargar un gasto la pantalla no se actualiza hasta que haya backend.
 
 ## Modo oscuro (en prueba)
 
-- Se elige en **Vos → Apariencia** (claro, oscuro o como el dispositivo). Se guarda en `localStorage` (`pinz-tema`); no pasa por el backend. Lógica en `src/lib/tema.ts`, hooks en `src/hooks/tema.ts`, y un script en `index.html` lo aplica antes de pintar.
+- Se elige en **Vos → Apariencia** (claro, oscuro o como el dispositivo). Se guarda en el perfil y en `localStorage` (`pinz-tema`), para aplicarlo antes de que llegue el perfil; `ConSesion` lo toma del perfil al entrar. Lógica en `src/lib/tema.ts`, hooks en `src/hooks/tema.ts`, y un script en `index.html` lo aplica antes de pintar.
 - Los tokens que cambian con el tema están en `@theme inline` y leen variables crudas (`--papel`, `--tinta`, `--contorno`, `--sombra`…) definidas en `:root` y en `[data-tema="oscuro"]`. Los pastel no cambian.
 - En oscuro la app es negra (`papel` #000), con superficies en gris muy oscuro y trazo y sombra en gris. Los colores de la marca son los mismos que en claro: todo lo que tiene una clase `*-tinte` es automáticamente una isla clara, con su texto oscuro (la regla está en `index.css`). `FONDO_DESTACADO` usa el color puro con `tema-claro`.
 - `tinta` es el texto, `contorno` el trazo y `--sombra` la sombra dura (`shadow-chica`, `shadow-dura`, `shadow-grande`). Para bordes se usa `contorno`, nunca `tinta`.

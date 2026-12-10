@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { pedir, traerArchivo } from '../lib/api'
 import { DocumentoSchema } from '../types/documento'
-import { RequisitoSchema } from '../types/tarea'
-
+import { RequisitoSchema, type NuevoRequisito } from '../types/tarea'
 
 export async function requisitos(viajeId: string) {
   return pedir(`/viajes/${encodeURIComponent(viajeId)}/tareas/requisitos`, { schema: z.array(RequisitoSchema) })
@@ -25,6 +24,18 @@ export function marcarRequisito(viajeId: string, requisitoId: string, cumplido: 
   })
 }
 
+export function crearRequisito(viajeId: string, datos: NuevoRequisito) {
+  return pedir(`/viajes/${encodeURIComponent(viajeId)}/tareas/requisitos`, { method: 'POST', body: datos, schema: RequisitoSchema })
+}
+
+export function borrarRequisito(viajeId: string, requisitoId: string) {
+  return pedir(`/viajes/${encodeURIComponent(viajeId)}/tareas/requisitos/${encodeURIComponent(requisitoId)}`, { method: 'DELETE' })
+}
+
+/** Personal: solo su dueño. Del viaje: quien lo subió o quien organiza. */
+export function borrarDocumento(id: string) {
+  return pedir(`/documentos/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
 
 export function subirDocumento(viajeId: string, archivo: File) {
   const form = new FormData()

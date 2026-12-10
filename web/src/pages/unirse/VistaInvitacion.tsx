@@ -11,6 +11,7 @@ import { useInvitacion, useUnirse } from '../../hooks/viajes'
 import { rangoDeFechas } from '../../lib/fechas'
 import { estaBaneado } from '../../lib/expulsion'
 import { olvidarInvitacion, recordarInvitacion } from '../../lib/invitacionPendiente'
+import { esDefinitivo, mensajeDeError } from '../../lib/mensajeDeError'
 
 /**
  * El link de una invitación. Sin sesión, primero hay que entrar o crear la cuenta (y completar el perfil,
@@ -56,7 +57,7 @@ function Invitacion({ codigo }: { codigo: string }) {
   if (error) {
     return (
       <PinzNote tipo="error" title="No encontramos ese viaje" action="Probar con otro código" actionTo="/unirse">
-        {error.message}
+        {esDefinitivo(error) ? 'Revisá el código: puede que esté mal escrito o que el viaje ya no exista.' : mensajeDeError(error)}
       </PinzNote>
     )
   }

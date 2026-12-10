@@ -41,6 +41,15 @@ export function finDe(actividad: Pick<ActividadCalendario, 'hora' | 'horaFin'>) 
   return Math.min(24 * 60, Math.max(fin, inicio + 15))
 }
 
+type Horario = Pick<ActividadCalendario, 'fecha' | 'hora' | 'horaFin'>
+
+/** Las actividades del mismo día cuyo horario se cruza con el de esta. La regla es la misma que usa la API para el aviso de Hoy. */
+export function seCruzaCon<T extends Horario & { id: string }>(actividad: Horario & { id?: string | null }, otras: T[]) {
+  const inicio = minutos(actividad.hora)
+  const fin = finDe(actividad)
+  return otras.filter((otra) => otra.id !== actividad.id && otra.fecha === actividad.fecha && minutos(otra.hora) < fin && inicio < finDe(otra))
+}
+
 export type ActividadUbicada = { actividad: ActividadCalendario; columna: number; columnas: number }
 
 /**

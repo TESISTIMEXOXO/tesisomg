@@ -303,12 +303,20 @@ rutasViajes.get("/:id/movimientos", async (req, res) => {
     id: movimiento.id,
     viajeId: viaje._id.toString(),
     texto: movimiento.texto,
-    cuando: new Intl.RelativeTimeFormat("es", { numeric: "auto" }).format(
-      -Math.floor((Date.now() - movimiento.creadoEn.getTime()) / 3_600_000),
-      "hour",
-    ),
+    cuando: haceCuanto(movimiento.creadoEn),
   })));
 });
+
+const RELATIVO = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
+
+/** El texto listo para mostrar: "recién", "hace 5 minutos", "hace 3 horas", "ayer", "hace 4 días". */
+function haceCuanto(fecha: Date) {
+  const minutos = Math.floor((Date.now() - fecha.getTime()) / 60_000);
+  if (minutos < 1) return "recién";
+  if (minutos < 60) return RELATIVO.format(-minutos, "minute");
+  if (minutos < 24 * 60) return RELATIVO.format(-Math.floor(minutos / 60), "hour");
+  return RELATIVO.format(-Math.floor(minutos / (24 * 60)), "day");
+}
 
 rutasViajes.post("/:id/invitar", async (req, res) => {
   const pedido = z.object({ email: z.email() }).safeParse(req.body);

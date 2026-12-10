@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/TextField'
-import { useEditarVotacion, useEliminarVotacion } from '../../hooks/votaciones'
+import { useCerrarVotacion, useEditarVotacion, useEliminarVotacion } from '../../hooks/votaciones'
 import { EditarVotacionSchema, type Votacion } from '../../types/votacion'
 
 type EditarVotacionProps = {
@@ -11,15 +11,16 @@ type EditarVotacionProps = {
   onCerrar: () => void
 }
 
-/** Solo para quien organiza: cambiar la pregunta y las opciones, sacar opciones o borrar la votación entera. */
+/** Solo para quien organiza: cambiar la pregunta y las opciones, cerrarla a mano, sacar opciones o borrar la votación entera. */
 export function EditarVotacion({ votacion, idTitulo, onCerrar }: EditarVotacionProps) {
   const editar = useEditarVotacion(votacion.viajeId)
   const eliminar = useEliminarVotacion(votacion.viajeId)
+  const cerrar = useCerrarVotacion(votacion.viajeId)
   const [pregunta, setPregunta] = useState(votacion.pregunta)
   const [opciones, setOpciones] = useState(votacion.opciones.map(({ id, nombre }) => ({ id, nombre })))
   const [error, setError] = useState<string>()
   const [confirmaEliminar, setConfirmaEliminar] = useState(false)
-  const ocupado = editar.isPending || eliminar.isPending
+  const ocupado = editar.isPending || eliminar.isPending || cerrar.isPending
 
   function renombrar(id: string, nombre: string) {
     setOpciones((actuales) => actuales.map((opcion) => (opcion.id === id ? { ...opcion, nombre } : opcion)))
@@ -41,7 +42,8 @@ export function EditarVotacion({ votacion, idTitulo, onCerrar }: EditarVotacionP
   }
 
   return (
-    <form onSubmit={enviar} noValidate aria-labelledby={idTitulo} className="flex flex-col gap-4">
+    // pb-12 deja libre la esquina de abajo, donde la Ventana dibuja su camino: si no, pisa "Borrar votación".
+    <form onSubmit={enviar} noValidate aria-labelledby={idTitulo} className="flex flex-col gap-4 pb-12">
       <h2 id={idTitulo} className="pr-24 font-display text-titulo-1 font-black">Editar votación</h2>
       <TextField label="Pregunta" value={pregunta} onChange={(evento) => setPregunta(evento.target.value)} />
 
@@ -79,6 +81,10 @@ export function EditarVotacion({ votacion, idTitulo, onCerrar }: EditarVotacionP
         </Button>
       </div>
 
+      {votacion.estado === 'abierta' && (
+        <CerrarAMano votacion={votacion} ocupado={ocupado} fallo={cerrar.isError} onCerrar={(opcionId) => cerrar.mutate({ votacionId: votacion.id, opcionId }, { onSuccess: onCerrar })} />
+      )}
+
       <div className="flex flex-col items-start gap-2 trazo-t pt-4">
         <Button
           variant="fantasma"
@@ -95,5 +101,33 @@ export function EditarVotacion({ votacion, idTitulo, onCerrar }: EditarVotacionP
         {confirmaEliminar && <p className="text-meta text-tinta-suave">Se borra para todo el grupo, con sus votos.</p>}
       </div>
     </form>
+  )
+}
+
+type CerrarAManoProps = { votacion: Votacion; ocupado: boolean; fallo: boolean; onCerrar: (opcionId: string) => void }
+
+/**
+ * La votación se cierra sola con mayoría. Si no llega (o hay empate), quien organiza la cierra
+ * eligiendo entre las más votadas: la API no acepta otra.
+ */
+function CerrarAMano({ votacion, ocupado, fallo, onCerrar }: CerrarAManoProps) {
+  if (votacion.opciones.length === 0) return null
+  const maximo = Math.max(...votacion.opciones.map((opcion) => opcion.votantes.length))
+  const empatadas = votacion.opciones.filter((opcion) => opcion.votantes.length === maximo)
+  return (
+    <section aria-label="Cerrar la votación" className="flex flex-col items-start gap-2 trazo-t pt-4">
+      <p className="text-etiqueta">Cerrar ahora</p>
+      <p className="text-meta text-tinta-suave">
+        {empatadas.length > 1 ? 'Hay empate: elegí cuál gana.' : 'Gana la más votada y nadie más puede votar.'}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {empatadas.map((opcion) => (
+          <Button key={opcion.id} variant="secundario" size="sm" disabled={ocupado} onClick={() => onCerrar(opcion.id)}>
+            Gana {opcion.nombre}
+          </Button>
+        ))}
+      </div>
+      {fallo && <p role="alert" className="font-semibold text-negativo">No pudimos cerrar la votación. Probá de nuevo.</p>}
+    </section>
   )
 }

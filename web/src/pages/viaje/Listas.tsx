@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Plus } from 'lucide-react'
+import { Check, ChevronDown, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CaminosDeLaVentana } from '../../components/marca/CaminosDeLaVentana'
 import { NoCargo } from '../../components/marca/Estados'
@@ -8,9 +8,10 @@ import { Despliegue } from '../../components/ui/Despliegue'
 import { Tarjeta } from '../../components/ui/Tarjeta'
 import { TextField } from '../../components/ui/TextField'
 import { Ventana } from '../../components/ui/Ventana'
-import { useMarcarRequisito, useRequisitos } from '../../hooks/baul'
+import { useBorrarRequisito, useCrearRequisito, useMarcarRequisito, useRequisitos } from '../../hooks/baul'
 import { useCrearVotacion, useProponerOpcion, useVotaciones } from '../../hooks/votaciones'
 import { useViajeActual } from '../../layouts/contextoViaje'
+import { NuevoRequisitoSchema } from '../../types/tarea'
 import { CategoriaVotacionSchema, CrearVotacionSchema, type CategoriaVotacion, type Votacion } from '../../types/votacion'
 import { Checklists } from './Checklists'
 import { EditarVotacion } from './EditarVotacion'
@@ -151,14 +152,16 @@ function CrearVotacion({ viajeId, idTitulo, onCerrar }: { viajeId: string; idTit
   )
 }
 
+/** Lo que el viaje le pide a cada uno (pasaporte, vacuna, seguro). Cada persona marca el suyo. Los lectores no ven la tarjeta vacía. */
 function Requisitos({ viajeId, editable }: { viajeId: string; editable: boolean }) {
   const requisitos = useRequisitos(viajeId)
   const marcar = useMarcarRequisito(viajeId)
+  const borrar = useBorrarRequisito(viajeId)
+  if (requisitos.isPending || (!editable && requisitos.data?.length === 0)) return null
   return (
-    <>
-      {requisitos.isPending && <p className="text-tinta-suave">Cargando los requisitos…</p>}
+    <Tarjeta titulo="Requisitos">
       {requisitos.error && <p className="text-negativo">No pudimos cargar los requisitos.</p>}
-      {requisitos.data?.length === 0 && <p className="text-tinta-suave">Todavía no hay requisitos para este viaje.</p>}
+      {requisitos.data?.length === 0 && <p className="text-tinta-suave">Sumá lo que cada uno tiene que tener listo: pasaporte, vacunas, seguro.</p>}
       <ul className="flex flex-col gap-2.5">
         {requisitos.data?.map((requisito) => (
           <li key={requisito.id} className="flex items-start gap-3">
@@ -168,22 +171,71 @@ function Requisitos({ viajeId, editable }: { viajeId: string; editable: boolean 
               aria-pressed={requisito.cumplido}
               disabled={!editable || marcar.isPending}
               onClick={() => marcar.mutate({ requisitoId: requisito.id, cumplido: !requisito.cumplido })}
-              className={`mt-0.5 grid size-6 flex-none place-items-center rounded-full trazo-fino disabled:cursor-default ${requisito.cumplido ? 'tema-claro bg-mar' : 'bg-papel-elevado'}`}
+              className="-m-2.5 grid size-toque flex-none place-items-center rounded-full disabled:cursor-default"
             >
-              {requisito.cumplido && <Check size={14} strokeWidth={2} aria-hidden />}
+              <span className={`grid size-6 place-items-center rounded-full trazo-fino ${requisito.cumplido ? 'tema-claro bg-mar' : 'bg-papel-elevado'}`}>
+                {requisito.cumplido && <Check size={14} strokeWidth={2} aria-hidden />}
+              </span>
             </button>
-            <span className="flex flex-col">
+            <span className="flex flex-1 flex-col">
               <span className="font-bold">
                 {requisito.titulo}
                 <span className="sr-only">{requisito.cumplido ? ', listo' : ', te falta'}</span>
               </span>
-              <span className="text-meta text-tinta-suave">{requisito.detalle}</span>
+              {requisito.detalle && <span className="text-meta text-tinta-suave">{requisito.detalle}</span>}
             </span>
+            {editable && (
+              <Button
+                variant="fantasma"
+                size="sm"
+                icon={X}
+                aria-label={`Borrar el requisito ${requisito.titulo}`}
+                disabled={borrar.isPending}
+                onClick={() => borrar.mutate(requisito.id)}
+                className="-my-2.5"
+              />
+            )}
           </li>
         ))}
       </ul>
       {marcar.isError && <p role="alert" className="text-negativo">No pudimos guardar el requisito. Probá de nuevo.</p>}
-    </>
+      {borrar.isError && <p role="alert" className="text-negativo">No pudimos borrar el requisito. Probá de nuevo.</p>}
+      {editable && <AgregarRequisito viajeId={viajeId} />}
+    </Tarjeta>
+  )
+}
+
+function AgregarRequisito({ viajeId }: { viajeId: string }) {
+  const crear = useCrearRequisito(viajeId)
+  const [titulo, setTitulo] = useState('')
+  const [detalle, setDetalle] = useState('')
+  const [error, setError] = useState<string>()
+
+  function enviar(evento: FormEvent) {
+    evento.preventDefault()
+    const datos = NuevoRequisitoSchema.safeParse({ titulo, detalle })
+    if (!datos.success) {
+      setError(datos.error.issues[0]?.message)
+      return
+    }
+    setError(undefined)
+    crear.mutate(datos.data, {
+      onSuccess: () => {
+        setTitulo('')
+        setDetalle('')
+      },
+    })
+  }
+
+  return (
+    <form onSubmit={enviar} noValidate className="flex flex-col gap-3 trazo-t pt-4">
+      <TextField label="Nuevo requisito" placeholder="Pasaporte vigente" value={titulo} error={error} onChange={(evento) => setTitulo(evento.target.value)} />
+      <TextField label="Detalle (opcional)" placeholder="Que no venza antes de marzo" value={detalle} onChange={(evento) => setDetalle(evento.target.value)} />
+      {crear.isError && <p role="alert" className="font-semibold text-negativo">No pudimos agregarlo. Revisá la conexión y probá de nuevo.</p>}
+      <Button type="submit" variant="secundario" size="sm" icon={Plus} disabled={crear.isPending} className="self-start">
+        {crear.isPending ? 'Agregando…' : 'Agregar requisito'}
+      </Button>
+    </form>
   )
 }
 
@@ -247,7 +299,7 @@ export function Listas() {
             </PinzNote>
           )}
           {abiertas.length > 0 && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
               {abiertas.map((votacion) => (
                 <TarjetaVotacion
                   key={votacion.id}
@@ -261,7 +313,7 @@ export function Listas() {
           )}
           {cerradas.length > 0 && (
             <Desplegable titulo="Votaciones cerradas" abierta={false}>
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 {cerradas.map((votacion) => (
                   <TarjetaVotacion
                     key={votacion.id}
@@ -277,9 +329,7 @@ export function Listas() {
 
         <Checklists viajeId={viaje.id} personas={viaje.personas} etapa={etapa} editable={editable} />
 
-        <Tarjeta titulo="Requisitos">
-          <Requisitos viajeId={viaje.id} editable={editable} />
-        </Tarjeta>
+        <Requisitos viajeId={viaje.id} editable={editable} />
       </div>
     </>
   )

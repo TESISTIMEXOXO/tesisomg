@@ -6,6 +6,7 @@ import { useUbicacionActual } from '../../hooks/ubicacion'
 import { useEmergencias, usePaisEn } from '../../hooks/viajes'
 import { useViajeActual } from '../../layouts/contextoViaje'
 import { GUARDIA_CANCILLERIA, HORARIO_GUARDIA_CANCILLERIA, PAISES, type InfoPais } from '../../lib/paises'
+import type { LugarViaje } from '../../types/viaje'
 
 /** Los contactos que se cargan solos al crear un viaje: son los de Argentina y los reemplaza el país donde estás. */
 const CONTACTOS_DE_FABRICA = new Set(['policia', 'medicas', 'bomberos'])
@@ -17,13 +18,21 @@ const LISTA_CONTACTOS = 'flex flex-col divide-y divide-linea rounded-lg trazo bg
 /** Emergencias: serio y directo. Es la única pantalla del viaje que nunca lleva pinz. Llamar nunca queda plegado. */
 export function Emergencias() {
   const { viaje } = useViajeActual()
-  const { data, isPending, error, refetch } = useEmergencias(viaje.id)
+  return <PantallaEmergencias viajeId={viaje.id} destino={viaje.ubicacion} />
+}
+
+/**
+ * Los números por país están en el front, así que la pantalla anda aunque el viaje no cargue:
+ * ViajeLayout la muestra con destino null y solo faltan los contactos y el alojamiento del viaje.
+ */
+export function PantallaEmergencias({ viajeId, destino }: { viajeId: string; destino: LugarViaje | null }) {
+  const { data, isPending, error, refetch } = useEmergencias(viajeId)
   const ubicacion = useUbicacionActual()
   const [paisElegido, setPaisElegido] = useState<string | null>(null)
 
-  // Sin permiso de ubicación, se usa el destino del viaje.
+  // Hasta tener la ubicación (o si no hay permiso), vale el destino del viaje: nunca queda solo el 112 genérico mientras se espera.
   const sinUbicacion = ubicacion.estado === 'denegada' || ubicacion.estado === 'no-disponible'
-  const coordenadas = ubicacion.estado === 'ok' ? ubicacion : sinUbicacion ? viaje.ubicacion : null
+  const coordenadas = ubicacion.estado === 'ok' ? ubicacion : destino
   const pais = usePaisEn(coordenadas)
 
   const codigo = paisElegido ?? pais.data?.codigo ?? null
@@ -33,9 +42,11 @@ export function Emergencias() {
   const contactosDelViaje = data?.contactos.filter((contacto) => !CONTACTOS_DE_FABRICA.has(contacto.id)) ?? []
 
   return (
-    <div className="flex max-w-180 flex-col gap-4">
-      <h2 className="font-display text-display font-black">Emergencias</h2>
+    // En desktop, dos columnas: a la izquierda lo urgente (dónde estás y a quién llamar), a la derecha lo que se consulta con calma.
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start lg:gap-x-7">
+      <h2 className="font-display text-display font-black lg:col-span-2">Emergencias</h2>
 
+      <div className="flex flex-col gap-4">
       <section aria-live="polite" className="flex flex-col gap-2">
         <p className="flex items-start gap-2">
           <LocateFixed size={20} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
@@ -43,7 +54,9 @@ export function Emergencias() {
             {paisElegido
               ? `Mostrando ${nombrePais}, el país que elegiste.`
               : ubicacion.estado === 'buscando'
-                ? 'Buscando dónde estás…'
+                ? nombrePais
+                  ? `Buscando dónde estás. Mientras, mostramos ${nombrePais}, el destino del viaje.`
+                  : 'Buscando dónde estás…'
                 : pais.isPending && coordenadas
                   ? 'Viendo en qué país estás…'
                   : nombrePais
@@ -121,7 +134,9 @@ export function Emergencias() {
           </button>
         </div>
       )}
+      </div>
 
+      <div className="flex flex-col gap-4">
       {info?.embajada && <SeccionEmbajada info={info} />}
       {info && info.precauciones.length > 0 && (
         <Plegable titulo={`Precauciones en ${info.nombre}`}>
@@ -145,12 +160,16 @@ export function Emergencias() {
           {GUARDIA_CANCILLERIA}
         </a>
       </Plegable>
+      </div>
     </div>
   )
 }
 
+/* En desktop la columna de la derecha tiene lugar: arranca abierta. En el celular, plegada, para que llamar quede arriba. */
+const ABIERTA_AL_INICIO = '(min-width: 1024px)'
+
 function Plegable({ titulo, children }: { titulo: string; children: ReactNode }) {
-  const [abierto, setAbierto] = useState(false)
+  const [abierto, setAbierto] = useState(() => window.matchMedia(ABIERTA_AL_INICIO).matches)
   const idContenido = useId()
   return (
     <section className="rounded-lg trazo bg-papel-elevado shadow-dura">
