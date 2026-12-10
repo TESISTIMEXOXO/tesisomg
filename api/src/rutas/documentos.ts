@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import multer from "multer";
 import { z } from "zod";
 import { Documento } from "../modelos/Documento.js";
-import { puedeEditarViaje, viajeDelMiembro } from "../viajePublico.js";
+import { esOrganizador, puedeEditarViaje, viajeDelMiembro } from "../viajePublico.js";
 
 export const rutasDocumentosPersonales = Router();
 export const rutasDocumentosViaje = Router({ mergeParams: true });
@@ -20,7 +20,8 @@ const subirArchivo = multer({
 
 const Tipos = ["pasaje", "voucher", "seguro", "identidad", "otro"] as const;
 
-function documentoPublico(documento: { id: string; viajeId?: mongoose.Types.ObjectId | null; nombre: string; tipo: string; tamano: number; vence?: string | null }) {
+/** puedeBorrar: el personal, su dueño; el del viaje, quien lo subió o quien organiza (lo mismo que exige DELETE). */
+function documentoPublico(documento: { id: string; viajeId?: mongoose.Types.ObjectId | null; nombre: string; tipo: string; tamano: number; vence?: string | null }, puedeBorrar: boolean) {
   return {
     id: documento.id,
     viajeId: documento.viajeId?.toString() ?? null,
@@ -29,6 +30,7 @@ function documentoPublico(documento: { id: string; viajeId?: mongoose.Types.Obje
     tamano: documento.tamano,
     personal: !documento.viajeId,
     vence: documento.vence ?? null,
+    puedeBorrar,
   };
 }
 
@@ -61,12 +63,12 @@ async function guardar(req: import("express").Request, res: import("express").Re
     contenido: archivo.buffer,
     vence: vencimiento.data ?? null,
   });
-  res.status(201).json(documentoPublico({ ...documento.toObject(), id: documento._id.toString() }));
+  res.status(201).json(documentoPublico({ ...documento.toObject(), id: documento._id.toString() }, true));
 }
 
 rutasDocumentosPersonales.get("/", async (_req, res) => {
   const documentos = await Documento.find({ propietarioId: res.locals.usuarioId, viajeId: null }).sort({ createdAt: -1 }).exec();
-  res.json(documentos.map((documento) => documentoPublico({ ...documento.toObject(), id: documento._id.toString() })));
+  res.json(documentos.map((documento) => documentoPublico({ ...documento.toObject(), id: documento._id.toString() }, true)));
 });
 rutasDocumentosPersonales.post("/", subirArchivo.single("archivo"), async (req, res) => guardar(req, res, null));
 
@@ -77,8 +79,12 @@ rutasDocumentosViaje.get("/", async (req, res) => {
     res.status(404).json({ error: "no-existe" });
     return;
   }
+  const usuarioId = res.locals.usuarioId as string;
+  const organiza = esOrganizador(viaje, usuarioId);
   const documentos = await Documento.find({ viajeId: viaje._id }).sort({ createdAt: -1 }).exec();
-  res.json(documentos.map((documento) => documentoPublico({ ...documento.toObject(), id: documento._id.toString() })));
+  res.json(documentos.map((documento) =>
+    documentoPublico({ ...documento.toObject(), id: documento._id.toString() }, organiza || documento.propietarioId.toString() === usuarioId),
+  ));
 });
 rutasDocumentosViaje.post("/", subirArchivo.single("archivo"), async (req, res) => {
   const viajeId = (req.params as { id: string }).id;
@@ -116,4 +122,23 @@ rutasArchivo.get("/:id", async (req, res) => {
   res.setHeader("Content-Type", documento.contentType);
   res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(documento.nombre)}`);
   res.send(documento.contenido);
+});
+
+/** Borra un documento. El personal, solo su dueño; el del viaje, quien lo subió o quien organiza. */
+rutasArchivo.delete("/:id", async (req, res) => {
+  const documentoId = (req.params as { id: string }).id;
+  const usuarioId = res.locals.usuarioId as string;
+  const documento = mongoose.isValidObjectId(documentoId) ? await Documento.findById(documentoId).exec() : null;
+  const viaje = documento?.viajeId ? await viajeDelMiembro(documento.viajeId.toString(), usuarioId) : null;
+  const esDueno = documento?.propietarioId.toString() === usuarioId;
+  if (!documento || (documento.viajeId ? !viaje : !esDueno)) {
+    res.status(404).json({ error: "no-existe" });
+    return;
+  }
+  if (viaje && !esDueno && !esOrganizador(viaje, usuarioId)) {
+    res.status(403).json({ error: "sin-permiso" });
+    return;
+  }
+  await documento.deleteOne();
+  res.status(204).end();
 });

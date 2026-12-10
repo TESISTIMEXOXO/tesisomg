@@ -1,9 +1,12 @@
 import { Plus, Ticket } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { CaminosDeLaVentana } from '../components/marca/CaminosDeLaVentana'
 import { Ventana } from '../components/ui/Ventana'
 import { FormularioCodigo } from '../pages/unirse/FormularioCodigo'
-import { FormularioViaje } from '../pages/viajes/FormularioViaje'
+
+/* El formulario trae el mapa (Leaflet): se baja al abrir el menú y no viaja en el bundle de entrada. */
+const cargarFormularioViaje = () => import('../pages/viajes/FormularioViaje')
+const FormularioViaje = lazy(() => cargarFormularioViaje().then((m) => ({ default: m.FormularioViaje })))
 
 const OPCION = 'flex min-h-toque w-full items-center gap-3 rounded-md px-3 text-left font-bold hover:bg-papel-hundido'
 const TITULO = 'font-display text-titulo-1 font-black'
@@ -60,7 +63,10 @@ export function MenuAgregar() {
           aria-expanded={abierto}
           aria-controls={idMenu}
           aria-label={abierto ? 'Cerrar el menú' : 'Armar un viaje o unirme a uno'}
-          onClick={() => setAbierto((actual) => !actual)}
+          onClick={() => {
+            void cargarFormularioViaje()
+            setAbierto((actual) => !actual)
+          }}
           className="tema-claro grid size-11 place-items-center rounded-full trazo bg-coral text-tinta shadow-chica transition-[translate,box-shadow] duration-120 ease-rebote hover:-translate-px hover:shadow-dura motion-reduce:transition-none"
         >
           <Plus
@@ -99,6 +105,7 @@ export function MenuAgregar() {
         {/* Como en el ingreso: sin el contorno del foco, el campo activo ya se marca con su sombra más grande. */}
         <div className="relative [&_input]:outline-none">
           {formulario === 'viaje' && (
+            <Suspense fallback={<p role="status">Cargando…</p>}>
             <FormularioViaje
               idTitulo={idTitulo}
               onListo={cerrarVentana}
@@ -108,6 +115,7 @@ export function MenuAgregar() {
                 </h2>
               }
             />
+            </Suspense>
           )}
           {formulario === 'codigo' && (
             <FormularioCodigo

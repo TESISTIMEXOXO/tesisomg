@@ -9,19 +9,25 @@ export type SaldosSlotProps = {
   saldos: Saldo[] | null
   moneda: string
   onRegistrarPago?: (personaId: string) => void
+  /** Mientras se avisa un pago, "Pagar" queda apagado para no mandarlo dos veces. */
+  pagando?: boolean
 }
 
 /**
  * Slot de saldos. El cálculo de quién le paga a quién (tipo Splitwise) lo hace el backend:
  * acá solo se muestra el resultado, ordenado como pide la marca.
  */
-export function SaldosSlot({ saldos, moneda, onRegistrarPago }: SaldosSlotProps) {
+export function SaldosSlot({ saldos, moneda, onRegistrarPago, pagando = false }: SaldosSlotProps) {
   if (!saldos) {
     return (
       <EsperaSlot titulo="Acá van los saldos">
         Los calcula el backend con las cuentas simplificadas, en {moneda}.
       </EsperaSlot>
     )
+  }
+
+  if (saldos.length === 0) {
+    return <p className="text-tinta-suave">Cuando se sume alguien más al viaje, acá ves cómo quedás con cada uno.</p>
   }
 
   return (
@@ -36,7 +42,7 @@ export function SaldosSlot({ saldos, moneda, onRegistrarPago }: SaldosSlotProps)
               saldo.pagoEnviado ? (
                 <span className="text-meta text-tinta-suave">Esperando que {saldo.persona.nombre} confirme</span>
               ) : direccionDe(saldo.monto) === 'pendiente' && onRegistrarPago ? (
-                <Button variant="secundario" size="sm" onClick={() => onRegistrarPago(saldo.persona.id)}>
+                <Button variant="secundario" size="sm" disabled={pagando} onClick={() => onRegistrarPago(saldo.persona.id)}>
                   Pagar
                 </Button>
               ) : null

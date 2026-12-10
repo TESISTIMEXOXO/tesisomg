@@ -56,7 +56,7 @@ export const HoySchema = z.object({
   fecha: z.iso.date(),
   dia: z.number().int().positive(),
   totalDias: z.number().int().positive(),
-  /** Cómo se llama el día en el itinerario: "a la montaña". */
+  /** Dónde se está hoy: el destino de la etapa del día ("Hoy, Mendoza."). */
   titulo: z.string(),
   items: z.array(ItemItinerarioSchema),
   puntos: z.array(PuntoMapaSchema),

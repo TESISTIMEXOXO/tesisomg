@@ -12,6 +12,8 @@ type ItineraryItemProps = {
   last?: boolean
   /** Dónde queda. Si se sabe, la tarjeta suma a la derecha un "Cómo llegar" que abre Google Maps. */
   ubicacion?: { lat: number; lng: number } | null
+  /** Su horario se cruza con el de otra del mismo día. */
+  sePisa?: boolean
 }
 
 function rutaEnGoogleMaps({ lat, lng }: { lat: number; lng: number }) {
@@ -19,7 +21,7 @@ function rutaEnGoogleMaps({ lat, lng }: { lat: number; lng: number }) {
 }
 
 /** Un momento del día, unido a los demás por la línea de recorrido punteada de la marca. */
-export function ItineraryItem({ time, title, place, done = false, current = false, last = false, ubicacion }: ItineraryItemProps) {
+export function ItineraryItem({ time, title, place, done = false, current = false, last = false, ubicacion, sePisa = false }: ItineraryItemProps) {
   const punto = done ? 'bg-tinta text-papel' : current ? 'bg-mar ring-4 ring-mar-tinte' : 'bg-papel-elevado'
   const tarjeta = done ? 'bg-papel-hundido' : current ? 'bg-mar-tinte shadow-dura' : 'bg-papel-elevado shadow-chica'
   return (
@@ -34,9 +36,10 @@ export function ItineraryItem({ time, title, place, done = false, current = fals
       </div>
       <div className={`@container mb-3 flex min-w-0 flex-1 items-center gap-3 rounded-md trazo px-4 py-3 ${tarjeta}`}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={`flex items-center gap-2 text-meta font-extrabold numeros ${current ? 'text-tinta' : 'text-tinta-suave'}`}>
+          <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-meta font-extrabold numeros ${current ? 'text-tinta' : 'text-tinta-suave'}`}>
             {time}
-            {current && <span className="tema-claro rounded-full trazo-fino bg-mar px-2.5 py-0.5 text-sobretitulo text-tinta uppercase">Ahora</span>}
+            {current && <span className="tema-claro rounded-full trazo-fino bg-mar px-2.5 py-0.5 text-sobretitulo whitespace-nowrap text-tinta uppercase">Ahora</span>}
+            {sePisa && <span className="tema-claro rounded-full trazo-fino bg-sol px-2.5 py-0.5 text-sobretitulo whitespace-nowrap text-tinta uppercase">Se pisa</span>}
             {done && <span className="sr-only">, ya pasó</span>}
           </span>
           <span className={`font-extrabold ${done ? 'text-tinta-suave' : ''}`}>{title}</span>

@@ -368,3 +368,10 @@
   -webkit-mask: var(--caminos) top center / max(100%, 1440px) auto repeat-y;
   mask: var(--caminos) top center / max(100%, 1440px) auto repeat-y;
 }
+
+/* Los botones de zoom de Leaflet vienen de 30px: se llevan al área táctil de la app. Va con más especificidad porque su CSS carga después. */
+.leaflet-container.leaflet-touch .leaflet-bar a {
+  width: var(--spacing-toque);
+  height: var(--spacing-toque);
+  line-height: var(--spacing-toque);
+}

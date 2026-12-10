@@ -31,7 +31,8 @@ const TITULOS: Record<Paso, string> = {
   recuperar: 'Cambiá tu contraseña',
 }
 
-const estiloLink = 'rounded-sm font-extrabold underline decoration-2 underline-offset-4'
+// Va dentro de una frase: el padding negativo agranda el área táctil a 44px sin mover la línea.
+const estiloLink = '-my-2.5 inline-block rounded-sm py-2.5 font-extrabold underline decoration-2 underline-offset-4'
 
 export function Ingresar() {
   const { data: sesion } = useSesion()
@@ -300,18 +301,18 @@ function Ingreso({ onIrA, email, onEmail }: PasoConEmailProps) {
 
   const motivo = codigoDeError(ingresar.error)
   let error: ReactNode = null
-  // Mail que no existe y contraseña equivocada dicen lo mismo: así nadie averigua qué mails tienen cuenta.
-  if (motivo === 'contrasena-incorrecta' || motivo === 'sin-cuenta') {
+  // La API responde lo mismo si el mail no existe, si la cuenta es solo de Google o si la contraseña no coincide.
+  if (motivo === 'credenciales-invalidas') {
     error = (
       <>
-        El mail o la contraseña son incorrectos. <LinkPaso onClick={() => onIrA('recuperar')}>¿Olvidaste tu contraseña?</LinkPaso>
+        El mail o la contraseña son incorrectos. Si entrás con Google, usá “Iniciar con Google”.{' '}
+        <LinkPaso onClick={() => onIrA('recuperar')}>¿Olvidaste tu contraseña?</LinkPaso>
       </>
     )
-  } else if (motivo === 'sin-contrasena') {
+  } else if (motivo === 'demasiados-intentos') {
     error = (
       <>
-        Esa cuenta entra con Google y todavía no tiene contraseña. Usá “Iniciar con Google”, o{' '}
-        <LinkPaso onClick={() => onIrA('recuperar')}>creá una contraseña</LinkPaso>.
+        Probaste muchas veces. Esperá 15 minutos o <LinkPaso onClick={() => onIrA('recuperar')}>cambiá tu contraseña</LinkPaso>.
       </>
     )
   } else if (motivo === 'usuario-baneado') {

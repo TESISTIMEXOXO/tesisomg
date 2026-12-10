@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { MONEDAS, PINZ_IDS } from "./Usuario.js";
 
 type RolViaje = "organizador" | "miembro" | "lector";
-type CategoriaVotacion = "destino" | "fechas" | "alojamiento" | "actividad" | "comida";
+type CategoriaVotacion = "destino" | "fechas" | "alojamiento" | "actividad" | "comida" | "otros";
 type TipoDivision = "iguales" | "consumo";
 type ListaTarea = "compartida" | "personal";
 
@@ -122,7 +122,7 @@ const votacionSchema = new mongoose.Schema<VotacionDoc>(
   {
     id: { type: String, required: true, default: () => new mongoose.Types.ObjectId().toString() },
     pregunta: { type: String, required: true },
-    categoria: { type: String, enum: ["destino", "fechas", "alojamiento", "actividad", "comida"], required: true },
+    categoria: { type: String, enum: ["destino", "fechas", "alojamiento", "actividad", "comida", "otros"], required: true },
     estado: { type: String, enum: ["abierta", "cerrada"], default: "abierta" },
     cierre: { type: String, default: null },
     opciones: { type: [opcionSchema], default: [] },
@@ -226,7 +226,7 @@ const requisitoSchema = new mongoose.Schema<RequisitoDoc>(
   {
     id: { type: String, required: true },
     titulo: { type: String, required: true },
-    detalle: { type: String, required: true },
+    detalle: { type: String, default: "" },
     cumplidoPor: [{ type: mongoose.Schema.Types.ObjectId, ref: "Usuario" }],
   },
   { _id: false },

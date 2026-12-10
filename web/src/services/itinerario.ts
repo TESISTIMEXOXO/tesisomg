@@ -19,6 +19,18 @@ export function agregar(viajeId: string, datos: NuevoItemItinerario) {
   })
 }
 
+export function editar(viajeId: string, actividadId: string, datos: NuevoItemItinerario) {
+  return pedir(`/viajes/${encodeURIComponent(viajeId)}/itinerario/${encodeURIComponent(actividadId)}`, {
+    method: 'PATCH',
+    body: datos,
+    schema: ItemItinerarioSchema,
+  })
+}
+
+export function borrar(viajeId: string, actividadId: string) {
+  return pedir(`/viajes/${encodeURIComponent(viajeId)}/itinerario/${encodeURIComponent(actividadId)}`, { method: 'DELETE' })
+}
+
 /** Devuelve el archivo .ics del itinerario para sumarlo al calendario. */
 export function exportarCalendario(viajeId: string) {
   return bajarArchivo(`/viajes/${encodeURIComponent(viajeId)}/itinerario/calendario`)

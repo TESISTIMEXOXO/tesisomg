@@ -70,7 +70,7 @@ export function EncabezadoViaje({ viaje, etapa, onCambiarEtapa }: EncabezadoViaj
           <Link
             to={`/viajes/${viaje.id}/grupo`}
             className="flex min-h-toque items-center gap-3 self-start rounded-sm"
-            aria-label={`Ver el grupo: ${viaje.personas.length} personas`}
+            aria-label={`Ver el grupo: ${viaje.personas.length} ${viaje.personas.length === 1 ? 'persona' : 'personas'}`}
           >
             <AvatarStack people={personas} max={6} />
             <span className="text-etiqueta font-bold">

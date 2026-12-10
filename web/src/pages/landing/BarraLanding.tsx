@@ -26,7 +26,7 @@ export function BarraLanding() {
     >
       <nav aria-label="Secciones" className="hidden gap-7 font-extrabold lg:flex">
         {SECCIONES.map((seccion) => (
-          <a key={seccion.href} href={seccion.href} className="rounded-sm hover:text-tinta-suave">
+          <a key={seccion.href} href={seccion.href} className="rounded-sm py-2.5 hover:text-tinta-suave">
             {seccion.label}
           </a>
         ))}

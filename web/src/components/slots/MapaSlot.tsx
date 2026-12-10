@@ -9,6 +9,10 @@ import { CapaActividades } from './CapaActividades'
 import { CapaPersonas } from './CapaPersonas'
 import { PopupMapa } from './PopupMapa'
 import { EsperaSlot } from './EsperaSlot'
+import 'leaflet/dist/leaflet.css'
+
+/* Leaflet pinta con atributos SVG; las clases de los tokens les ganan, así el marcador sigue la paleta y el tema. */
+const MARCADOR = { className: 'fill-coral stroke-contorno', fillOpacity: 0.9 }
 
 export type MapaSlotProps = {
   /** Las actividades solo se dibujan si traen `orden` (ver numerarParadas): las que ya pasaron no van. */
@@ -65,7 +69,7 @@ export function MapaSlot({ puntos, personas, centro, onSeleccionarPunto, alto = 
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           {centro && !puntos.some((punto) => punto.lat === centro.lat && punto.lng === centro.lng) && (
-            <CircleMarker center={[centro.lat, centro.lng]} radius={10} pathOptions={{ color: '#1e293b', fillColor: '#f97316', fillOpacity: 0.9 }}>
+            <CircleMarker center={[centro.lat, centro.lng]} radius={10} pathOptions={MARCADOR}>
               <PopupMapa>{centro.nombre}</PopupMapa>
             </CircleMarker>
           )}
@@ -74,11 +78,7 @@ export function MapaSlot({ puntos, personas, centro, onSeleccionarPunto, alto = 
               key={punto.id}
               center={[punto.lat, punto.lng]}
               radius={7}
-              pathOptions={{
-                color: '#1e293b',
-                fillColor: '#f97316',
-                fillOpacity: 0.9,
-              }}
+              pathOptions={MARCADOR}
             >
               <PopupMapa>{punto.nombre}</PopupMapa>
             </CircleMarker>

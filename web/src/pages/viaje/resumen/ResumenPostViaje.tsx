@@ -2,18 +2,18 @@ import { Cargando, NoCargo } from '../../../components/marca/Estados'
 import { TituloPantalla } from '../../../components/marca/TituloPantalla'
 import { PinzNote } from '../../../components/marca/PinzNote'
 import { SaldosSlot } from '../../../components/slots/SaldosSlot'
-import { Button } from '../../../components/ui/Button'
 import { Tarjeta } from '../../../components/ui/Tarjeta'
-import { useRegistrarPago, useSaldos, useSimplificarCuentas } from '../../../hooks/gastos'
+import { useRegistrarPago, useSaldos } from '../../../hooks/gastos'
 import { useViajeActual } from '../../../layouts/contextoViaje'
+import { mensajeDeCuentas } from '../../../lib/erroresCuentas'
 import { IrAAgregarGasto } from '../IrAAgregarGasto'
+import { SimplificarCuentas } from '../SimplificarCuentas'
 
 /** Post-viaje: ¿cómo quedamos con la plata y qué nos llevamos? */
 export function ResumenPostViaje() {
   const { viaje } = useViajeActual()
   const { data, isPending, error, refetch } = useSaldos(viaje.id)
   const registrarPago = useRegistrarPago(viaje.id)
-  const simplificar = useSimplificarCuentas(viaje.id)
 
   if (isPending) return <Cargando pinz="postal" />
   if (error) return <NoCargo error={error} onReintentar={() => refetch()} />
@@ -30,15 +30,19 @@ export function ResumenPostViaje() {
         </PinzNote>
       )}
       <Tarjeta titulo="Cómo quedás con cada uno" fondo="bg-lavanda-tinte">
-        <SaldosSlot saldos={data.saldos} moneda={data.moneda} onRegistrarPago={(personaId) => registrarPago.mutate(personaId)} />
-        <div className="flex flex-wrap gap-3">
-          <IrAAgregarGasto viajeId={viaje.id} personas={viaje.personas} />
-          {!todosAMano && (
-            <Button variant="secundario" size="sm" disabled={simplificar.isPending} onClick={() => simplificar.mutate()}>
-              Simplificar cuentas
-            </Button>
-          )}
-        </div>
+        <SaldosSlot
+          saldos={data.saldos}
+          moneda={data.moneda}
+          onRegistrarPago={(personaId) => registrarPago.mutate(personaId)}
+          pagando={registrarPago.isPending}
+        />
+        {registrarPago.error && (
+          <p role="alert" className="font-semibold text-negativo">
+            {mensajeDeCuentas(registrarPago.error)}
+          </p>
+        )}
+        <IrAAgregarGasto viajeId={viaje.id} personas={viaje.personas} />
+        {!todosAMano && <SimplificarCuentas viajeId={viaje.id} personas={viaje.personas} simplificadas={data.simplificadas} />}
       </Tarjeta>
       </div>
     </>

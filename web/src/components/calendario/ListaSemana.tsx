@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import { ItineraryItem } from '../ui/ItineraryItem'
 import type { ActividadCalendario, TramoCalendario } from './tipos'
-import { TONOS, diaDeLaSemanaCorto, diaDelMes, diaDelViaje, fechaLarga, finDe, horaDe, porFecha, tramoDelDia } from './utilidades'
+import { TONOS, diaDeLaSemanaCorto, diaDelMes, diaDelViaje, fechaLarga, finDe, horaDe, porFecha, seCruzaCon, tramoDelDia } from './utilidades'
 
 type ListaSemanaProps = {
   dias: string[]
@@ -21,8 +21,10 @@ export function ListaSemana({ dias, hoy, actividades, tramos, onAbrirDia, onCrea
         const tramo = tramoDelDia(tramos, dia)
         const enElViaje = diaDelViaje(tramos, dia)
         const esHoy = dia === hoy
+        /* Los días de la semana que caen antes o después del viaje van apagados: invitar a "sumar algo" ahí es ruido. */
+        const fueraDelViaje = tramos.length > 0 && !enElViaje && delDia.length === 0
         return (
-          <li key={dia} className="flex gap-3 border-b-2 border-linea px-3 py-3 last:border-b-0">
+          <li key={dia} className={`flex gap-3 border-b-2 border-linea px-3 last:border-b-0 ${fueraDelViaje ? 'py-1.5 opacity-60' : 'py-3'}`}>
             <button
               type="button"
               onClick={() => onAbrirDia(dia)}
@@ -53,10 +55,13 @@ export function ListaSemana({ dias, hoy, actividades, tramos, onAbrirDia, onCrea
                       place={actividad.lugar}
                       done={actividad.hecha}
                       current={actividad.ahora}
+                      sePisa={seCruzaCon(actividad, delDia).length > 0}
                       last={i === delDia.length - 1}
                     />
                   ))}
                 </ol>
+              ) : fueraDelViaje ? (
+                <p className="py-2 text-meta text-tinta-suave">Fuera del viaje</p>
               ) : onCrear ? (
                 <button
                   type="button"

@@ -58,7 +58,7 @@ export function ResumenPrevaje() {
       <div className="flex flex-col gap-8 lg:gap-7">
         {!tipCerrado && (
           <PinzNote tipo="tip" pinz="chispa" title="Tip" onClose={() => setTipCerrado(true)}>
-            Tocá un avatar del encabezado para ver qué le falta a cada uno.
+            Tocá los avatares del encabezado para ver quiénes van, cambiar roles o sumar gente.
           </PinzNote>
         )}
         <Tarjeta titulo="Checklist" extra={<span className="font-display text-titulo-1 font-black numeros">{hechas}/{total}</span>}>
@@ -76,7 +76,8 @@ export function ResumenPrevaje() {
             {proximas.map((tarea) => (
               <li key={tarea.id} className="flex justify-between gap-3">
                 <span>{tarea.titulo}</span>
-                <b>{conMayuscula(nombreEnElGrupo(viaje.personas, tarea.responsableId) ?? 'Sin asignar')}</b>
+                {/* Todavía no se asignan responsables: solo se nombra si el ítem ya tiene uno. */}
+                {tarea.responsableId && <b>{conMayuscula(nombreEnElGrupo(viaje.personas, tarea.responsableId) ?? '')}</b>}
               </li>
             ))}
           </ul>

@@ -23,8 +23,9 @@ const INACTIVO = 'border-transparent text-tinta-suave hover:text-tinta'
 /** La navegación de la app: una barra flotante abajo, en todos los tamaños. */
 export function BottomNav({ items, sosTo }: BottomNavProps) {
   return (
-    <div className="fixed inset-x-4 bottom-4 z-20 flex justify-center">
-      <nav aria-label="Principal" className="flex h-nav w-full max-w-120 items-center justify-around gap-0.5 rounded-full trazo bg-papel-elevado px-1.5 shadow-grande">
+    // El contenedor ocupa todo el ancho para centrar la barra: sin pointer-events-none taparía los clics a los costados.
+    <div className="pointer-events-none fixed inset-x-4 bottom-4 z-20 flex justify-center">
+      <nav aria-label="Principal" className="pointer-events-auto flex h-nav w-full max-w-120 items-center justify-around gap-0.5 rounded-full trazo bg-papel-elevado px-1.5 shadow-grande">
         {items.map(({ id, label, icon: Icono, to, end }) => (
           <NavLink key={id} to={to} end={end} className={({ isActive }) => `${BASE} ${isActive ? 'tema-claro bg-coral text-tinta' : INACTIVO}`}>
             <Icono size={22} strokeWidth={2} aria-hidden />

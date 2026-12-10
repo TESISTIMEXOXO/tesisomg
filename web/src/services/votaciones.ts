@@ -46,3 +46,12 @@ export function editar(viajeId: string, votacionId: string, datos: EditarVotacio
 export function eliminar(viajeId: string, votacionId: string) {
   return pedir(`/viajes/${encodeURIComponent(viajeId)}/votaciones/${encodeURIComponent(votacionId)}`, { method: 'DELETE' })
 }
+
+/** Solo organizadores: cierra la votación con una de las opciones más votadas (desempate). */
+export function cerrar(viajeId: string, votacionId: string, opcionId: string) {
+  return pedir(`/viajes/${encodeURIComponent(viajeId)}/votaciones/${encodeURIComponent(votacionId)}/cerrar`, {
+    method: 'POST',
+    body: { opcionId },
+    schema: VotacionSchema,
+  })
+}

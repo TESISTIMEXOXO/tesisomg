@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import * as baul from '../services/baul'
 import type { Documento } from '../types/documento'
+import type { NuevoRequisito } from '../types/tarea'
 
 
 export function useRequisitos(viajeId: string) {
@@ -66,5 +67,30 @@ export function useSubirDocumento(viajeId: string) {
   return useMutation({
     mutationFn: (archivo: File) => baul.subirDocumento(viajeId, archivo),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'documentos'] }),
+  })
+}
+
+export function useCrearRequisito(viajeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (datos: NuevoRequisito) => baul.crearRequisito(viajeId, datos),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'requisitos'] }),
+  })
+}
+
+export function useBorrarRequisito(viajeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (requisitoId: string) => baul.borrarRequisito(viajeId, requisitoId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['viajes', viajeId, 'requisitos'] }),
+  })
+}
+
+/** Borra un documento del viaje (con viajeId) o uno personal (sin viajeId) y refresca su lista. */
+export function useBorrarDocumento(viajeId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => baul.borrarDocumento(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: viajeId ? ['viajes', viajeId, 'documentos'] : ['documentos-personales'] }),
   })
 }

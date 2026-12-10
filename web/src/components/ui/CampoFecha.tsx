@@ -57,7 +57,7 @@ export function CampoFecha({ label, value, onChange, min, hint, error }: CampoFe
     : completo && min && aValor(texto) < min
       ? `Tiene que ser desde el ${aTexto(min)}.`
       : undefined
-  const ayuda = error ?? errorPropio ?? hint ?? 'dd/mm/aaaa'
+  const ayuda = error ?? errorPropio ?? hint
   const conError = Boolean(error ?? errorPropio)
 
   function abrirCalendario() {
@@ -112,8 +112,9 @@ export function CampoFecha({ label, value, onChange, min, hint, error }: CampoFe
           className="pointer-events-none absolute bottom-0 left-0 size-0 opacity-0"
         />
       </div>
-      <span id={`${id}-ayuda`} className={`text-meta ${conError ? 'text-negativo' : 'text-tinta-suave'}`}>
-        {ayuda}
+      {/* El formato ya está en el placeholder: abajo solo se repite para el lector de pantalla, que no lo lee al escribir. */}
+      <span id={`${id}-ayuda`} className={ayuda ? `text-meta ${conError ? 'text-negativo' : 'text-tinta-suave'}` : 'sr-only'}>
+        {ayuda ?? 'Formato dd/mm/aaaa'}
       </span>
     </div>
   )

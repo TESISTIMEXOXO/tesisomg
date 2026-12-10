@@ -8,7 +8,7 @@ import { Tarjeta } from '../../components/ui/Tarjeta'
 import { TextField } from '../../components/ui/TextField'
 import { VistaArchivo } from '../../components/ui/VistaArchivo'
 import { useCerrarSesion } from '../../hooks/auth'
-import { useDocumentosPersonales, useSubirDocumentoPersonal, useVistaDocumento } from '../../hooks/baul'
+import { useBorrarDocumento, useDocumentosPersonales, useSubirDocumentoPersonal, useVistaDocumento } from '../../hooks/baul'
 import { useGuardarPerfil, usePerfil } from '../../hooks/perfil'
 import { useTema } from '../../hooks/tema'
 import { diasHasta, fechaCorta, mesYAnio } from '../../lib/fechas'
@@ -131,6 +131,7 @@ export function Vos() {
   const { data: perfil, isPending, error, refetch } = usePerfil()
   const documentos = useDocumentosPersonales()
   const subir = useSubirDocumentoPersonal()
+  const borrar = useBorrarDocumento(null)
   const { abrir, vista } = useVistaDocumento()
   const cerrarSesion = useCerrarSesion()
   const [editandoPerfil, setEditandoPerfil] = useState(false)
@@ -192,8 +193,11 @@ export function Vos() {
               ayuda="DNI, pasaporte o licencia."
               onSubir={(archivo) => subir.mutate(archivo)}
               onAbrir={abrir}
+              onBorrar={(archivo) => borrar.mutate(archivo.id)}
+              borrando={borrar.isPending}
             />
           )}
+          {borrar.isError && <p role="alert" className="font-semibold text-negativo">No pudimos borrar el documento. Probá de nuevo.</p>}
         </Tarjeta>
 
         <Tarjeta titulo="Lugares que visitaste">

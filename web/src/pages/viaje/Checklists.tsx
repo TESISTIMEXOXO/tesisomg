@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { AvatarStack } from '../../components/ui/AvatarStack'
 import { Button } from '../../components/ui/Button'
 import { Chip } from '../../components/ui/Chip'
@@ -177,13 +177,88 @@ function FormularioLista({ lista, personas, etapa, textoBoton, guardando, fallo,
   )
 }
 
+type Item = Lista['items'][number]
+
+const SEGUNDOS_PARA_DESHACER = 5
+
+/**
+ * El ítem se esconde enseguida, pero el pedido al backend sale recién pasados unos segundos:
+ * mientras tanto se puede deshacer. Si se borra otro o se sale de la pantalla, el que esperaba se borra ya.
+ */
+function useBorrarConDeshacer(borrar: (itemId: string) => void) {
+  const [enEspera, setEnEspera] = useState<Item | null>(null)
+  const borrarActual = useRef(borrar)
+  const pendiente = useRef<{ itemId: string; temporizador: number } | null>(null)
+
+  useEffect(() => {
+    borrarActual.current = borrar
+  })
+
+  const confirmar = useCallback(() => {
+    if (!pendiente.current) return
+    window.clearTimeout(pendiente.current.temporizador)
+    borrarActual.current(pendiente.current.itemId)
+    pendiente.current = null
+    setEnEspera(null)
+  }, [])
+
+  useEffect(() => confirmar, [confirmar])
+
+  function pedirBorrar(item: Item) {
+    confirmar()
+    pendiente.current = { itemId: item.id, temporizador: window.setTimeout(confirmar, SEGUNDOS_PARA_DESHACER * 1000) }
+    setEnEspera(item)
+  }
+
+  function deshacer() {
+    if (pendiente.current) window.clearTimeout(pendiente.current.temporizador)
+    pendiente.current = null
+    setEnEspera(null)
+  }
+
+  return { enEspera, pedirBorrar, deshacer }
+}
+
 function Items({ lista, personas, editable }: { lista: Lista; personas: Persona[]; editable: boolean }) {
   const marcar = useMarcarItem(lista.viajeId, lista.id)
   const borrar = useBorrarItem(lista.viajeId, lista.id)
-  if (lista.items.length === 0) return <p className="text-tinta-suave">Todavía no hay nada en esta lista.</p>
+  const { enEspera, pedirBorrar, deshacer } = useBorrarConDeshacer(borrar.mutate)
+  const visibles = lista.items.filter((item) => item.id !== enEspera?.id)
+
+  return (
+    <div className="flex flex-col gap-2">
+      {visibles.length === 0 ? <p className="text-tinta-suave">Todavía no hay nada en esta lista.</p> : <ListaDeItems items={visibles} personas={personas} editable={editable} marcar={marcar} onBorrar={pedirBorrar} />}
+      <div role="status">
+        {enEspera && (
+          <p className="flex flex-wrap items-center gap-x-3 text-tinta-suave">
+            Borraste "{enEspera.titulo}".
+            <Button variant="fantasma" size="sm" onClick={deshacer}>
+              Deshacer
+            </Button>
+          </p>
+        )}
+      </div>
+      {(marcar.isError || borrar.isError) && (
+        <p role="alert" className="font-semibold text-negativo">
+          No pudimos guardar el cambio. Revisá la conexión y probá de nuevo.
+        </p>
+      )}
+    </div>
+  )
+}
+
+type ListaDeItemsProps = {
+  items: Item[]
+  personas: Persona[]
+  editable: boolean
+  marcar: ReturnType<typeof useMarcarItem>
+  onBorrar: (item: Item) => void
+}
+
+function ListaDeItems({ items, personas, editable, marcar, onBorrar }: ListaDeItemsProps) {
   return (
     <ul className="flex flex-col">
-      {lista.items.map((item) => {
+      {items.map((item) => {
         const responsable = nombreEnElGrupo(personas, item.responsableId)
         return (
           <li key={item.id} className="flex items-center gap-2 border-b border-linea last:border-b-0">
@@ -204,7 +279,7 @@ function Items({ lista, personas, editable }: { lista: Lista; personas: Persona[
               <span className={`flex-1 ${item.hecha ? 'text-tinta-suave line-through' : ''}`}>{item.titulo}</span>
               {responsable && <b className="text-meta">{conMayuscula(responsable)}</b>}
             </label>
-            {editable && <Button variant="fantasma" size="sm" icon={X} aria-label={`Borrar ${item.titulo}`} disabled={borrar.isPending} onClick={() => borrar.mutate(item.id)} />}
+            {editable && <Button variant="fantasma" size="sm" icon={X} aria-label={`Borrar ${item.titulo}`} onClick={() => onBorrar(item)} />}
           </li>
         )
       })}
@@ -222,11 +297,18 @@ function AgregarItem({ lista }: { lista: Lista }) {
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="flex items-end gap-3">
-      <TextField label="Nuevo ítem" value={titulo} onChange={(evento) => setTitulo(evento.target.value)} className="flex-1" />
-      <Button type="submit" variant="secundario" disabled={agregar.isPending}>
-        Agregar
-      </Button>
+    <form onSubmit={enviar} noValidate className="flex flex-col gap-2">
+      <div className="flex items-end gap-3">
+        <TextField label="Nuevo ítem" value={titulo} onChange={(evento) => setTitulo(evento.target.value)} className="flex-1" />
+        <Button type="submit" variant="secundario" disabled={agregar.isPending}>
+          Agregar
+        </Button>
+      </div>
+      {agregar.isError && (
+        <p role="alert" className="font-semibold text-negativo">
+          No pudimos agregarlo. Revisá la conexión y probá de nuevo.
+        </p>
+      )}
     </form>
   )
 }
@@ -318,7 +400,13 @@ export function Checklists({ viajeId, personas, etapa, editable }: { viajeId: st
       {creando && <CrearLista viajeId={viajeId} personas={personas} etapa={etapa} onListo={() => setCreando(false)} />}
       {listas.isPending && <p className="text-tinta-suave">Cargando las listas…</p>}
       {listas.error && <p role="alert" className="text-negativo">No pudimos cargar las listas.</p>}
-      {listas.data?.length === 0 && !creando && <p className="text-tinta-suave">Todavía no hay listas. Creá la primera: playa, documentos, auto.</p>}
+      {/* Mismo peso que el vacío de Votaciones, pero sin pinz: en la pantalla ya hay uno. */}
+      {listas.data?.length === 0 && !creando && (
+        <div className="flex flex-col items-center gap-1 rounded-lg border-2 border-dashed border-tinta-suave/50 px-4 py-8 text-center">
+          <p className="font-display text-titulo-2 font-black">Todavía no hay listas</p>
+          <p className="text-tinta-suave">Creá la primera: playa, documentos, auto.</p>
+        </div>
+      )}
       {listas.data && listas.data.length > 0 && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           {listas.data.map((lista) => (

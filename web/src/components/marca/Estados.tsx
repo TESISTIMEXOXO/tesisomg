@@ -1,3 +1,4 @@
+import { esDefinitivo, mensajeDeError } from '../../lib/mensajeDeError'
 import type { PinzId } from '../../pinz/elenco'
 import { PinzNote } from './PinzNote'
 
@@ -10,8 +11,15 @@ export function Cargando({ pinz, texto = 'Un momento, estamos trayendo los datos
   )
 }
 
-/** Algo no cargó. Va con el genérico, como todos los errores, y una salida. */
+/** Algo no cargó. Si reintentar no sirve (no existe o no es tuyo), la salida es volver a Mis viajes. */
 export function NoCargo({ error, onReintentar }: { error: Error | null; onReintentar?: () => void }) {
+  if (esDefinitivo(error)) {
+    return (
+      <PinzNote tipo="error" title="No pudimos cargar esto" action="Ir a Mis viajes" actionTo="/viajes">
+        {mensajeDeError(error)}
+      </PinzNote>
+    )
+  }
   return (
     <PinzNote
       tipo="error"
@@ -19,7 +27,7 @@ export function NoCargo({ error, onReintentar }: { error: Error | null; onReinte
       action={onReintentar ? 'Probar de nuevo' : undefined}
       onAction={onReintentar}
     >
-      {error?.message ?? 'Revisá la conexión y probá de nuevo.'}
+      {mensajeDeError(error)}
     </PinzNote>
   )
 }

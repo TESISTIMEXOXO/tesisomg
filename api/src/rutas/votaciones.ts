@@ -1,12 +1,12 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { puedeEditarViaje, registrarMovimiento, viajeDelMiembro } from "../viajePublico.js";
+import { esOrganizador, puedeEditarViaje, registrarMovimiento, viajeDelMiembro } from "../viajePublico.js";
 
 export const rutasVotaciones = Router({ mergeParams: true });
 
 const CrearVotacionSchema = z.object({
   pregunta: z.string().trim().min(1).max(160),
-  categoria: z.enum(["destino", "fechas", "alojamiento", "actividad", "comida"]),
+  categoria: z.enum(["destino", "fechas", "alojamiento", "actividad", "comida", "otros"]),
 });
 const OpcionSchema = z.object({
   nombre: z.string().trim().min(1).max(120),
@@ -134,6 +134,98 @@ rutasVotaciones.post("/:votacionId/votar", async (req, res) => {
     votacion.estado = "cerrada";
     votacion.ganadoraId = opcion.id;
   }
+  await viaje.save();
+  res.json(votarionPublica(votacion, viaje, usuarioId));
+});
+
+const EditarVotacionSchema = z.object({
+  pregunta: z.string().trim().min(1).max(160),
+  opciones: z.array(z.object({ id: z.string().min(1), nombre: z.string().trim().min(1).max(120) })),
+});
+
+/** Busca la votación y corta con 404 o 403: editar, borrar y cerrar a mano son solo de quien organiza. */
+async function votacionDelOrganizador(req: Request, res: Response) {
+  const usuarioId = res.locals.usuarioId as string;
+  const parametros = req.params as { id: string; votacionId: string };
+  const viaje = await viajeDelMiembro(parametros.id, usuarioId);
+  const votacion = viaje?.votaciones.find((item) => item.id === parametros.votacionId);
+  if (!viaje || !votacion) {
+    res.status(404).json({ error: "no-existe" });
+    return null;
+  }
+  if (!esOrganizador(viaje, usuarioId)) {
+    res.status(403).json({ error: "sin-permiso" });
+    return null;
+  }
+  const nombre = viaje.miembros.find((miembro) => miembro.usuarioId.toString() === usuarioId)?.nombre ?? "Alguien";
+  return { viaje, votacion, usuarioId, nombre };
+}
+
+/** Cambia la pregunta y el nombre de las opciones. Las opciones que no vienen se borran, con sus votos. */
+rutasVotaciones.patch("/:votacionId", async (req, res) => {
+  const datos = EditarVotacionSchema.safeParse(req.body);
+  if (!datos.success) {
+    res.status(400).json({ error: "datos-invalidos", detalle: z.flattenError(datos.error) });
+    return;
+  }
+  const encontrada = await votacionDelOrganizador(req, res);
+  if (!encontrada) return;
+  const { viaje, votacion, usuarioId, nombre } = encontrada;
+  const nombres = new Map(datos.data.opciones.map((opcion) => [opcion.id, opcion.nombre]));
+  if ([...nombres.keys()].some((id) => !votacion.opciones.some((opcion) => opcion.id === id))) {
+    res.status(400).json({ error: "opcion-inexistente" });
+    return;
+  }
+  votacion.pregunta = datos.data.pregunta;
+  votacion.opciones = votacion.opciones.filter((opcion) => nombres.has(opcion.id));
+  for (const opcion of votacion.opciones) opcion.nombre = nombres.get(opcion.id)!;
+  // Si se borró la ganadora, la votación se vuelve a abrir.
+  if (votacion.ganadoraId && !nombres.has(votacion.ganadoraId)) {
+    votacion.estado = "abierta";
+    votacion.ganadoraId = null;
+  }
+  registrarMovimiento(viaje, `${nombre} editó la votación “${votacion.pregunta}”`);
+  await viaje.save();
+  res.json(votarionPublica(votacion, viaje, usuarioId));
+});
+
+rutasVotaciones.delete("/:votacionId", async (req, res) => {
+  const encontrada = await votacionDelOrganizador(req, res);
+  if (!encontrada) return;
+  const { viaje, votacion, nombre } = encontrada;
+  viaje.votaciones = viaje.votaciones.filter((item) => item.id !== votacion.id);
+  registrarMovimiento(viaje, `${nombre} borró la votación “${votacion.pregunta}”`);
+  await viaje.save();
+  res.status(204).end();
+});
+
+/** Desempate: quien organiza cierra la votación con una de las opciones más votadas. */
+rutasVotaciones.post("/:votacionId/cerrar", async (req, res) => {
+  const datos = z.object({ opcionId: z.string().min(1) }).safeParse(req.body);
+  if (!datos.success) {
+    res.status(400).json({ error: "datos-invalidos" });
+    return;
+  }
+  const encontrada = await votacionDelOrganizador(req, res);
+  if (!encontrada) return;
+  const { viaje, votacion, usuarioId, nombre } = encontrada;
+  if (votacion.estado !== "abierta") {
+    res.status(409).json({ error: "votacion-cerrada" });
+    return;
+  }
+  const opcion = votacion.opciones.find((item) => item.id === datos.data.opcionId);
+  if (!opcion) {
+    res.status(404).json({ error: "no-existe" });
+    return;
+  }
+  const maximo = Math.max(...votacion.opciones.map((item) => item.votantes.length));
+  if (opcion.votantes.length < maximo) {
+    res.status(409).json({ error: "no-es-la-mas-votada" });
+    return;
+  }
+  votacion.estado = "cerrada";
+  votacion.ganadoraId = opcion.id;
+  registrarMovimiento(viaje, `${nombre} cerró la votación “${votacion.pregunta}”: ganó ${opcion.nombre}`);
   await viaje.save();
   res.json(votarionPublica(votacion, viaje, usuarioId));
 });

@@ -81,7 +81,11 @@ export function TarjetaVotacion({ votacion, personas, soloLectura = false, onEdi
           )
         })}
       </ul>
-      {faltan.length > 0 && <p className="font-bold text-tinta-suave">{conMayuscula(`faltan ${enumerar(faltan)}.`)}</p>}
+      {votacion.opciones.length === 0 ? (
+        <p className="text-tinta-suave">Todavía no hay opciones para votar. Sumá una con “Proponer una opción”.</p>
+      ) : (
+        faltan.length > 0 && <p className="font-bold text-tinta-suave">{conMayuscula(`faltan ${enumerar(faltan)}.`)}</p>
+      )}
       {votar.isError && (
         <p role="alert" className="font-semibold text-negativo">
           No pudimos guardar tu voto. Revisá la conexión y probá de nuevo.
