@@ -42,11 +42,14 @@ No hay librería de animación ni de gráficos: el movimiento es CSS.
 
 ```
 web/
-  index.html            lang="es", título, descripción y theme-color
+  index.html            lang="es", título, descripción, theme-color, Open Graph y datos estructurados (ver SEO)
   eslint.config.js
   public/
     favicon.svg         el ícono de la pestaña: un pinz genérico coral
     fonts/              Archivo y Figtree en woff2, con sus licencias OFL
+    robots.txt          qué pueden rastrear los buscadores (la app queda afuera)
+    sitemap.xml         las páginas públicas que se indexan
+    llms.txt            resumen de Pinz para asistentes de IA
   src/
     main.tsx            QueryClientProvider + RouterProvider. Ante cualquier 401 (sesión vencida) vacía la sesión en caché y ConSesion manda a /ingresar; los 4xx no se reintentan
     router.tsx          todas las rutas; cada pantalla se carga aparte (lazy)
@@ -78,7 +81,7 @@ web/
     pages/              una carpeta por pantalla (ver la tabla de abajo)
     types/              esquemas zod por entidad: el contrato con el backend
     services/           una función async por operación, que llama a la API con pedir()
-    hooks/              React Query sobre cada servicio; las pantallas solo usan hooks. `ahora.ts`: la hora, renovada cada minuto. `escalaMarcadores.ts`: cuánto se achican los marcadores del mapa según el zoom
+    hooks/              React Query sobre cada servicio; las pantallas solo usan hooks. `ahora.ts`: la hora, renovada cada minuto. `escalaMarcadores.ts`: cuánto se achican los marcadores del mapa según el zoom. `titulo.ts`: el título de la pestaña de cada pantalla
     lib/                api (pedir, ErrorApi), mensajeDeError (qué texto ver ante un error), erroresCuentas (los códigos de Cuentas y del grupo), etapa (por fechas), fechas, moneda ($ 48.200), saldos, textos, guardarArchivo, zonasHorarias, paradas (numera las actividades pendientes del mapa), pinzDelTest (guarda el resultado del test hasta Bienvenida) y el camino de la landing
 ```
 
@@ -203,6 +206,17 @@ La ruta celeste que recorre la página por detrás del contenido y termina en un
 - **Rodeo de la barra:** un segundo camino, corto y con sus propios pinz (`rodeo.caminantes`), es un solo arco que baja desde el borde superior, pasa por debajo de los botones de acceso (`data-camino="acceso"` en `BarraLanding.tsx`) y sale horizontal por la derecha. Lo arma `armarRodeo` desde el borde real de los botones, con los valores de `rodeo` en `lib/caminoDatos.ts`. En desktop baja menos si el título le queda debajo; la entrada se achica si el menú está cerca y, si aun así no rodea los botones, no se dibuja.
 - **Al cargar:** el camino se mide antes del primer cuadro y se dibuja solo (`animate-trazar`). Los pinz que abren la marcha entran enseguida y el resto de a un grupo, con el dibujo terminado: montarlos juntos traba la página. Las fuentes latinas se precargan en `index.html` para que el texto no cambie de tipografía a la vista.
 - **Pinz que caminan:** siguen el mismo `path` con una animación de `transform` que arma `Camino` (`cuadrosDelRecorrido`), punto por punto desde `recorrido` (las mismas cúbicas del `d`, cada `PASO_RECORRIDO` px). Así los anima el navegador fuera del hilo principal; con `offset-path` se trababan cuando la página tenía otra tarea. Van en grupos de uno, dos o tres, dando pasitos (`animate-paso`). La lista de `caminantes` se repite a lo largo del camino según `separacionGrupos` (`repartirGrupos` en `lib/camino.ts`), para que siempre haya alguno a la vista. Al llegar al botón final estallan en una nube de humo (`animate-llegada` y `animate-humo`). Los que quedan fuera de pantalla se pausan y retoman donde corresponde (`useCaminantesEnPantalla`), porque sus animaciones corren aunque no se vean. Con `prefers-reduced-motion` el camino queda dibujado y cada grupo, quieto en su tramo.
+
+### SEO
+
+El sitio está en `https://pinz.com.ar`. Todo lo de buscadores es estático o sale de React, sin dependencias.
+
+- **`index.html`:** el título y la descripción de la portada, Open Graph (la vista previa al compartir un link) y dos bloques JSON-LD: la marca y la app (`Organization`, `WebSite`, `WebApplication`) y las preguntas frecuentes (`FAQPage`). **Las preguntas del JSON-LD son las mismas de `Preguntas.tsx`: si cambia una, se cambia en los dos lados.**
+- **Canonical:** lo pone `Landing.tsx` según la ruta (`CANONICAS`), solo en `/` y `/test`. No va fijo en `index.html` porque haría que `/test` cuente como copia de la portada.
+- **Título por pantalla:** `useTitulo()` (`hooks/titulo.ts`) en `/test`, `/ingresar` y `/unirse`. Al salir vuelve el título anterior.
+- **noindex:** `/ingresar` y `/unirse` renderizan `<meta name="robots" content="noindex" />`, que React 19 sube al `<head>`.
+- **`public/`:** `robots.txt` deja afuera la app (`/viajes`, `/vos`, `/bienvenida`, `/admin`), `sitemap.xml` lista `/` y `/test`, y `llms.txt` resume Pinz para asistentes de IA. Si se suma una página pública, va en el sitemap, en `llms.txt` y en `CANONICAS`.
+- **Falta:** la imagen `public/og.png` (1200 × 630) para la vista previa; cuando esté, se suman `og:image` y `twitter:card` `summary_large_image` en `index.html`. Y el contenido de la landing todavía se arma con JavaScript: los buscadores que no lo ejecutan la ven vacía.
 
 ## 9. Cómo conectar el backend
 

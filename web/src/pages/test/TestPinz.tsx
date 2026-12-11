@@ -5,6 +5,7 @@ import { CaminosDeLaVentana } from '../../components/marca/CaminosDeLaVentana'
 import { Pin } from '../../components/marca/Pin'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Ventana } from '../../components/ui/Ventana'
+import { useTitulo } from '../../hooks/titulo'
 import { recordarPinzDelTest } from '../../lib/pinzDelTest'
 import { ELENCO, type PinzId } from '../../pinz/elenco'
 import { calcularPinz, PREGUNTAS, type Opcion } from '../../pinz/test'
@@ -16,6 +17,7 @@ export function TestPinz() {
   const ventana = useRef<HTMLDialogElement>(null)
   const idTitulo = useId()
   const navigate = useNavigate()
+  useTitulo('¿Qué pinz sos? Test de personalidad de viaje | Pinz')
 
   useEffect(() => {
     if (!ventana.current?.open) ventana.current?.showModal()
