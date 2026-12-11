@@ -314,8 +314,8 @@
   html {
     /* El lugar de la barra de scroll, siempre: sin esto la página y la navegación se corren entre pantallas cortas y largas. */
     scrollbar-gutter: stable;
-    /* iOS ignora user-scalable=no del viewport: esto frena el pellizco y el doble toque. */
-    touch-action: pan-x pan-y;
+    /* Sin zoom por doble toque (dos toques rápidos a un botón no agrandan la página), pero el pellizco queda: hay quien lo necesita para leer. */
+    touch-action: manipulation;
     background-color: var(--papel);
     color: var(--tinta);
     font-family: var(--font-texto);
