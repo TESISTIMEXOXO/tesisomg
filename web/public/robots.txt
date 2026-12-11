@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /viajes
+Disallow: /vos
+Disallow: /bienvenida
+Disallow: /admin
+
+Sitemap: https://pinz.com.ar/sitemap.xml

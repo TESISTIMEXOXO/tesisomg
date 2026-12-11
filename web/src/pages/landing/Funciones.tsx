@@ -112,12 +112,7 @@ export function Funciones() {
         <Card
           sobretitulo="Gastos"
           titulo="Cuentas claras."
-          texto={
-            <>
-              <span className="lg:hidden">Cargás el gasto, elegís cómo dividirlo y Pinz te dice quién le paga a quién.</span>
-              <span className="max-lg:hidden">Cargás el gasto, elegís si va en partes iguales o por consumo y Pinz te dice quién le paga a quién.</span>
-            </>
-          }
+          texto="Cargás el gasto, elegís si va en partes iguales o por consumo y Pinz te dice quién le paga a quién."
           className="bg-lavanda-tinte lg:row-span-2"
         >
           <div className="flex flex-col gap-2">

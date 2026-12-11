@@ -16,6 +16,7 @@ import {
   useSesion,
   useVerificarRegistro,
 } from '../../hooks/auth'
+import { useTitulo } from '../../hooks/titulo'
 import { esSuperadmin } from '../../lib/admin'
 import { GOOGLE_CLIENT_ID, GoogleCancelado, cargarGoogle } from '../../lib/google'
 import { destinoDespuesDeIngresar, hayInvitacionPendiente, olvidarInvitacion } from '../../lib/invitacionPendiente'
@@ -43,6 +44,7 @@ export function Ingresar() {
   const ventana = useRef<HTMLDialogElement>(null)
   const idTitulo = useId()
   const navigate = useNavigate()
+  useTitulo('Ingresar | Pinz')
 
   useEffect(() => {
     if (!ventana.current?.open) ventana.current?.showModal()
@@ -64,6 +66,7 @@ export function Ingresar() {
 
   return (
     <Ventana ventanaRef={ventana} idTitulo={idTitulo} onClose={cerrar}>
+      <meta name="robots" content="noindex" />
       <CaminosDeLaVentana />
       {/* Sin el contorno del foco: el campo activo ya se marca con su sombra más grande. */}
       <div className="relative flex flex-col gap-6 [&_input]:outline-none">

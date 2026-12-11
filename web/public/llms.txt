@@ -1,0 +1,15 @@
+# Pinz
+
+> Pinz es una web para organizar viajes en grupo: qué día se sale, dónde se duerme, qué se votó y quién puso cuánta plata. Se usa desde el navegador, en el celular o en la compu, sin instalar nada.
+
+Pinz acompaña el viaje en tres etapas: antes de salir (votar destino y alojamiento, armar el itinerario y repartir tareas), mientras viajan (el plan del día, el grupo en el mapa y los gastos cargados en el momento) y al volver (cuentas simplificadas para quedar a mano). Pinz no maneja plata: calcula quién le paga a quién y cada uno transfiere por su lado.
+
+## Páginas
+
+- [Inicio](https://pinz.com.ar/): qué hace Pinz, cómo funciona y preguntas frecuentes
+- [Test "¿Qué pinz sos?"](https://pinz.com.ar/test): tres preguntas para elegir tu personalidad de viaje
+- [Ingresar](https://pinz.com.ar/ingresar): entrar con Google o con mail
+
+## Redes
+
+- [Instagram](https://www.instagram.com/pinz.app/)

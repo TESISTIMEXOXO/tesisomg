@@ -58,7 +58,7 @@ function Navegador() {
         <span className="size-3.5 rounded-full trazo bg-sol" />
         <span className="size-3.5 rounded-full trazo bg-mar" />
         <span className="ml-3.5 flex-1 rounded-full trazo-fino bg-papel-elevado px-3.5 py-0.5 text-meta font-bold text-tinta-suave">
-          pinz.app/viajes/bariloche
+          pinz.com.ar/viajes/bariloche
         </span>
       </div>
       <div className="grid grid-cols-2 gap-5 p-5.5">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Camino } from '../../components/landing/Camino'
 import { useSoloClaro } from '../../hooks/tema'
 import { BarraLanding } from './BarraLanding'
@@ -15,6 +15,12 @@ import { Preguntas } from './Preguntas'
 import { Pausa } from './Seccion'
 import { TresEtapas } from './TresEtapas'
 
+/* Solo las rutas que se indexan. /ingresar va con noindex y no lleva canonical. */
+const CANONICAS: Record<string, string> = {
+  '/': 'https://pinz.com.ar/',
+  '/test': 'https://pinz.com.ar/test',
+}
+
 /**
  * La página pública. Acá los pinz son protagonistas y todo lleva a "Armar un viaje".
  * El fondo es papel de punta a punta: las secciones las separan las pausas por donde cruza el camino.
@@ -24,9 +30,11 @@ export function Landing() {
   useSoloClaro()
   /* En estado y no en un ref: así el camino se mide antes del primer cuadro y aparece junto con el texto. */
   const [landing, setLanding] = useState<HTMLDivElement | null>(null)
+  const canonica = CANONICAS[useLocation().pathname]
 
   return (
     <div ref={setLanding} className="relative overflow-clip bg-papel">
+      {canonica && <link rel="canonical" href={canonica} />}
       <Outlet />
       <Camino contenedor={landing} />
       <BarraLanding />

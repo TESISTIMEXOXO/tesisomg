@@ -3,12 +3,77 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
-    <meta name="description" content="Pinz organiza el viaje del grupo: qué día se sale, dónde se duerme, qué se votó y quién puso cuánta plata." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pinz: organizá el viaje en grupo, votaciones y gastos</title>
+    <meta name="description" content="Planes, votaciones, gastos y papeles del viaje en un solo lugar. Pinz calcula quién le paga a quién y el grupo llega junto." />
     <meta name="theme-color" content="#ff8a66" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pinz" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:title" content="Pinz: organizá el viaje en grupo" />
+    <meta property="og:description" content="Planes, votaciones, gastos y papeles del viaje en un solo lugar. Cada uno es un pinz y el grupo llega junto." />
+    <meta name="twitter:card" content="summary" />
+
     <link rel="preload" href="/fonts/archivo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <title>Pinz</title>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://pinz.com.ar/#organizacion",
+            "name": "Pinz",
+            "url": "https://pinz.com.ar/",
+            "logo": "https://pinz.com.ar/favicon.svg",
+            "sameAs": ["https://www.instagram.com/pinz.app/"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://pinz.com.ar/#sitio",
+            "name": "Pinz",
+            "url": "https://pinz.com.ar/",
+            "inLanguage": "es-AR",
+            "publisher": { "@id": "https://pinz.com.ar/#organizacion" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://pinz.com.ar/#app",
+            "name": "Pinz",
+            "url": "https://pinz.com.ar/",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Web",
+            "browserRequirements": "Requiere JavaScript. Funciona en el navegador del celular o de la compu.",
+            "inLanguage": "es-AR",
+            "description": "Pinz organiza el viaje del grupo: qué día se sale, dónde se duerme, qué se votó y quién puso cuánta plata.",
+            "featureList": [
+              "Votaciones del grupo que se cierran solas cuando hay mayoría",
+              "Gastos compartidos: Pinz calcula quién le paga a quién",
+              "Agenda del grupo con aviso si dos planes se pisan",
+              "Baúl para pasajes, vouchers y seguros",
+              "Plan del día y el grupo en el mapa durante el viaje"
+            ],
+            "publisher": { "@id": "https://pinz.com.ar/#organizacion" }
+          }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          { "@type": "Question", "name": "¿Pinz maneja la plata?", "acceptedAnswer": { "@type": "Answer", "text": "No. Calcula cuánto le toca a cada uno y a quién pagarle; las transferencias las hace cada uno por su lado, con el alias." } },
+          { "@type": "Question", "name": "¿Tienen que registrarse todos?", "acceptedAnswer": { "@type": "Answer", "text": "Para votar y cargar gastos, sí. Se entra con Google o con tu mail." } },
+          { "@type": "Question", "name": "¿Cómo sumo al grupo?", "acceptedAnswer": { "@type": "Answer", "text": "Con un link, un código o un QR. Antes de entrar, cada uno ve a qué viaje se está sumando." } },
+          { "@type": "Question", "name": "¿Y si todavía no hay fechas?", "acceptedAnswer": { "@type": "Answer", "text": "Armás el viaje igual y las fechas las deciden votando, como todo lo demás." } },
+          { "@type": "Question", "name": "¿Y si alguien solo quiere mirar?", "acceptedAnswer": { "@type": "Answer", "text": "Le das rol de solo lectura: ve todo el viaje, pero no vota ni carga gastos." } },
+          { "@type": "Question", "name": "¿Hay que instalar algo?", "acceptedAnswer": { "@type": "Answer", "text": "No. Pinz es una web: la abrís desde el navegador, en el celu o en la compu." } }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
