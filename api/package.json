@@ -7,6 +7,7 @@
   "scripts": {
     "test": "tsx --test \"src/**/*.test.ts\"",
     "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
     "migrar:cuentas": "tsx src/cuentas/migrar.ts"
   },
   "keywords": [],
