@@ -8,7 +8,17 @@ CLAUDE.md
 CLAUDE.local.md
 .claude/
 .pinz-handoff/
-DOC_RELEVAMIENTO.md
 poster-info.md
 AUDIT.md
 AUDIT.pdf
+doc-check.md
+doc-final-info.md
+
+# Variables locales (la plantilla .env.example sí se sube)
+.env.*
+!.env.example
+
+# Editores y logs
+.vscode/
+.idea/
+*.log
