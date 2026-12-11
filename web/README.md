@@ -46,6 +46,9 @@ web/
   eslint.config.js
   public/
     favicon.svg         el ícono de la pestaña: un pinz genérico coral
+    apple-touch-icon.png  el ícono de "Agregar a inicio" en iPhone (180 × 180)
+    icono-*.png         los íconos del manifiesto (192, 512 y la versión maskable para Android)
+    manifest.webmanifest  nombre, colores e íconos para agregar Pinz a la pantalla de inicio
     fonts/              Archivo y Figtree en woff2, con sus licencias OFL
     robots.txt          qué pueden rastrear los buscadores (la app queda afuera)
     sitemap.xml         las páginas públicas que se indexan
@@ -193,6 +196,8 @@ Es la única página donde los pinz son protagonistas. El fondo es `papel` de pu
 | Cierre y repisa | `Cierre.tsx` |
 | Pie | `Pie.tsx`: logo, links en dos grupos ("Pinz" y "Sumate", donde "Escribinos" abre el mismo `FormularioContacto` de Preguntas) y, abajo, "Hecho en Argentina · © año Pinz" con los botones redondos de mail (`BotonMail.tsx`: en el celu abre `mailto:pinz.tesis@gmail.com`; en la compu, donde el mailto suele no hacer nada, copia la dirección y muestra "¡Mail copiado!" con `animate-copiado`) e Instagram (`@pinz.app`, con `IconoInstagram` porque lucide ya no trae marcas) |
 
+Los links de la barra bajan con scroll suave: `scroll-behavior: smooth` se aplica solo mientras la landing está montada (`Landing` pone `data-landing` en `<html>`) y no con movimiento reducido. La regla está al final de `animaciones.css`. **En la landing no se usa `:has()`:** con cada pinz que entra, el navegador recalculaba los estilos de toda la página.
+
 `Seccion.tsx` tiene las piezas comunes: `Seccion` (ancho de contenido y por encima del camino), `Pausa`, `Titular`, `Bajada`, `Sobretitulo` y la clase `TARJETA`.
 
 ### El camino
@@ -204,8 +209,8 @@ La ruta celeste que recorre la página por detrás del contenido y termina en un
 - **Datos:** `lib/caminoDatos.ts`, los puntos guía del diseño, los grosores y quiénes caminan.
 - **Anclas:** cada tramo sigue a un elemento con `data-camino`: las pausas `banda1`…`banda5` (los espacios vacíos entre secciones, `Pausa` en `Seccion.tsx`), las cards `b-iti` y `b-hoy` del bento y el botón `cta`. Si una sección cambia de alto, el camino se acomoda solo. En mobile no hay `banda4` (entre el elenco y "Para quiénes") y la pausa del cierre es `banda5`, igual que en desktop.
 - **Rodeo de la barra:** un segundo camino, corto y con sus propios pinz (`rodeo.caminantes`), es un solo arco que baja desde el borde superior, pasa por debajo de los botones de acceso (`data-camino="acceso"` en `BarraLanding.tsx`) y sale horizontal por la derecha. Lo arma `armarRodeo` desde el borde real de los botones, con los valores de `rodeo` en `lib/caminoDatos.ts`. En desktop baja menos si el título le queda debajo; la entrada se achica si el menú está cerca y, si aun así no rodea los botones, no se dibuja.
-- **Al cargar:** el camino se mide antes del primer cuadro y se dibuja solo (`animate-trazar`). Los pinz que abren la marcha entran enseguida y el resto de a un grupo, con el dibujo terminado: montarlos juntos traba la página. Las fuentes latinas se precargan en `index.html` para que el texto no cambie de tipografía a la vista.
-- **Pinz que caminan:** siguen el mismo `path` con una animación de `transform` que arma `Camino` (`cuadrosDelRecorrido`), punto por punto desde `recorrido` (las mismas cúbicas del `d`, cada `PASO_RECORRIDO` px). Así los anima el navegador fuera del hilo principal; con `offset-path` se trababan cuando la página tenía otra tarea. Van en grupos de uno, dos o tres, dando pasitos (`animate-paso`). La lista de `caminantes` se repite a lo largo del camino según `separacionGrupos` (`repartirGrupos` en `lib/camino.ts`), para que siempre haya alguno a la vista. Al llegar al botón final estallan en una nube de humo (`animate-llegada` y `animate-humo`). Los que quedan fuera de pantalla se pausan y retoman donde corresponde (`useCaminantesEnPantalla`), porque sus animaciones corren aunque no se vean. Con `prefers-reduced-motion` el camino queda dibujado y cada grupo, quieto en su tramo.
+- **Al cargar:** el camino se mide antes del primer cuadro y se dibuja solo (`animate-trazar`). Los pinz que abren la marcha entran enseguida y el resto de a un grupo, con el dibujo terminado: montarlos juntos traba la página. Cada caminante es un `Caminante` con `memo`, y `useCaminantesEnPantalla` lee las animaciones solo de los nuevos: si no, cada grupo que entra tarda más que el anterior. Las fuentes latinas se precargan en `index.html` para que el texto no cambie de tipografía a la vista.
+- **Pinz que caminan:** siguen el mismo `path` con una animación de `transform` que arma `Camino` (`cuadrosDelRecorrido`), punto por punto desde `recorrido` (las mismas cúbicas del `d`, cada `PASO_RECORRIDO` px). Así los anima el navegador fuera del hilo principal; con `offset-path` se trababan cuando la página tenía otra tarea. Van en grupos de uno, dos o tres, dando pasitos (`animate-paso`). La lista de `caminantes` se repite a lo largo del camino según `separacionGrupos` (`repartirGrupos` en `lib/camino.ts`), para que siempre haya alguno a la vista. Al llegar al botón final estallan en una nube de humo (`animate-llegada` y `animate-humo`). Los que quedan fuera de pantalla se pausan y retoman donde corresponde (`useCaminantesEnPantalla`), porque sus animaciones corren aunque no se vean. Con una ventana abierta (ingresar, contacto, el test) todo el fondo se queda quieto: el hook pone `data-pausa` en la landing y `animaciones.css` pausa todo menos el `dialog`; si no, escribir se traba en el celu. En mobile, `separacionGrupos` es 1,5 para que caminen menos pinz. Con `prefers-reduced-motion` el camino queda dibujado y cada grupo, quieto en su tramo.
 
 ### SEO
 
@@ -216,6 +221,7 @@ El sitio está en `https://pinz.com.ar`. Todo lo de buscadores es estático o sa
 - **Título por pantalla:** `useTitulo()` (`hooks/titulo.ts`) en `/test`, `/ingresar` y `/unirse`. Al salir vuelve el título anterior.
 - **noindex:** `/ingresar` y `/unirse` renderizan `<meta name="robots" content="noindex" />`, que React 19 sube al `<head>`.
 - **`public/`:** `robots.txt` deja afuera la app (`/viajes`, `/vos`, `/bienvenida`, `/admin`), `sitemap.xml` lista `/` y `/test`, y `llms.txt` resume Pinz para asistentes de IA. Si se suma una página pública, va en el sitemap, en `llms.txt` y en `CANONICAS`.
+- **Pantalla de inicio:** `apple-touch-icon.png` (iPhone) y `manifest.webmanifest` (Android). El ícono es `pinz-icono.svg` de la marca, pero con el lavanda de borde a borde y sin sombra ni esquinas propias, porque iOS y Android le ponen su forma. La versión maskable deja más aire para que Android pueda recortarlo en círculo. Se instala como app web: `display: standalone` en el manifiesto (Android y iPhone desde iOS 16.4) y `apple-mobile-web-app-capable` para los iPhone anteriores. Abre en `/viajes`: con sesión es Mis viajes, sin sesión `ConSesion` lleva a ingresar. Como app no hay botón de atrás del navegador, así que cada pantalla tiene que tener su forma de volver. La app del iPhone guarda su propia sesión, aparte de la de Safari: la primera vez hay que ingresar de nuevo. **Ingreso con Google en el iPhone:** es un popup, y en el modo app hay que probarlo en un teléfono real.
 - **Falta:** la imagen `public/og.png` (1200 × 630) para la vista previa; cuando esté, se suman `og:image` y `twitter:card` `summary_large_image` en `index.html`. Y el contenido de la landing todavía se arma con JavaScript: los buscadores que no lo ejecutan la ven vacía.
 
 ## 9. Cómo conectar el backend
@@ -268,6 +274,7 @@ Cuando les falta el dato (el mapa sin destino, los saldos sin respuesta) muestra
   - Áreas táctiles de 44px.
   - Estados nunca solo con color: los saldos van con signo y palabra, los votos con check.
   - Todo movimiento va con `motion-safe:`.
+  - Se puede hacer zoom con dos dedos: el viewport no lo bloquea y `html` usa `touch-action: manipulation`, que solo saca el zoom por doble toque.
 - **Textos:** con voseo rioplatense, cortos y sin emoji ("Agregar gasto", "Te falta poner con Fede").
   - Los botones dicen qué pasa; nada de "OK" ni "Enviar".
   - La plata, sin culpa: "te falta poner" y "te tiene que devolver", nunca "debe".

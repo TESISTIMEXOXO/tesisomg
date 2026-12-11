@@ -1,0 +1,17 @@
+{
+  "name": "Pinz",
+  "short_name": "Pinz",
+  "description": "Planes, votaciones, gastos y papeles del viaje en un solo lugar.",
+  "lang": "es-AR",
+  "id": "/",
+  "start_url": "/viajes",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8ee",
+  "theme_color": "#ff8a66",
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

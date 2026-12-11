@@ -91,7 +91,8 @@ export const CAMINO_MOBILE: DatosCamino = {
   plaza: { ancla: 'cta', extraAncho: 40, extraAlto: 30 },
   rodeo: { entrada: 100, caida: 130, aire: 6, esquivaTitulo: false, caminantes: [['valija', 'brujula'], ['morfi']] },
   caminantes: [['chispa'], ['siesta', 'vuelto'], ['postal'], ['cumbre', 'trasnoche', 'morfi']],
-  separacionGrupos: 1,
+  /* Más separados que en desktop: en un celular lento, cada pinz que camina cuesta. */
+  separacionGrupos: 1.5,
   grupos: [
     {
       ancla: null,

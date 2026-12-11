@@ -5,8 +5,8 @@ import { aceptarCookies, hayQuePreguntarCookies, rechazarCookies } from '../../l
 import { Button } from './Button'
 
 /**
- * Abajo a la derecha. En mobile, donde hay barra de navegación, va arriba de ella para no tapar SOS;
- * desde desktop la barra ya no llega a la esquina. Tapa "Agregar gasto" hasta que se responde.
+ * En mobile, una franja de lado a lado pegada abajo; donde hay barra de navegación, va arriba de ella para no tapar SOS.
+ * Desde desktop es una tarjeta abajo a la derecha, adonde la barra ya no llega. Tapa "Agregar gasto" hasta que se responde.
  */
 export function AvisoCookies() {
   const [visible, setVisible] = useState(hayQuePreguntarCookies)
@@ -23,7 +23,7 @@ export function AvisoCookies() {
   return (
     <section
       aria-label="Aviso de cookies"
-      className={`fixed inset-x-4 z-30 ml-auto flex max-w-80 lg:right-10 flex-col gap-3 rounded-md trazo bg-papel-elevado p-3 shadow-dura lg:bottom-4 ${conBarra ? 'bottom-24' : 'bottom-4'}`}
+      className={`fixed inset-x-0 z-30 flex flex-col gap-3 trazo-t bg-papel-elevado px-4 py-3 lg:inset-x-auto lg:right-10 lg:bottom-4 lg:max-w-80 lg:rounded-md lg:trazo lg:p-3 lg:shadow-dura ${conBarra ? 'bottom-24 trazo-b' : 'bottom-0'}`}
     >
       <div className="flex items-start gap-2.5">
         <span className="tema-claro grid size-8 shrink-0 place-items-center rounded-full trazo-fino bg-sol text-tinta">

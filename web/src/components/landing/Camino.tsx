@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { armarCamino, armarRodeo, muestrear, PASO_RECORRIDO, repartirGrupos, type Anclas, type DatosCamino, type Punto } from '../../lib/camino'
 import { CAMINO_DESKTOP, CAMINO_MOBILE } from '../../lib/caminoDatos'
@@ -167,7 +167,20 @@ function Humo({ grosor }: { grosor: number }) {
   )
 }
 
-function Caminantes({ nombreTrazo, datos, grupos, montados, recorrido, largo, tapado }: CaminantesProps) {
+type CaminanteProps = Omit<CaminantesProps, 'grupos' | 'montados'> & {
+  pinz: PinzId
+  /** El grupo y el lugar dentro del grupo. */
+  i: number
+  j: number
+  cantidadGrupos: number
+  tamanoGrupo: number
+}
+
+/*
+ * memo: los grupos entran de a uno, y sin esto cada grupo nuevo vuelve a renderizar a todos los que ya caminan.
+ * En un celular lento eso trababa la página varios segundos.
+ */
+const Caminante = memo(function Caminante({ nombreTrazo, datos, recorrido, largo, tapado, pinz, i, j, cantidadGrupos, tamanoGrupo }: CaminanteProps) {
   const ladoPinz = ladoDelPinz(datos)
   const duracion = largo / datos.velocidad
   const separacion = (datos.grosor * 1.15) / datos.velocidad
@@ -177,58 +190,59 @@ function Caminantes({ nombreTrazo, datos, grupos, montados, recorrido, largo, ta
   const curvaPinz = `linear(0, 0 ${enReloj(0)}%, 1 ${enReloj(DURACION_ESTALLIDO)}%, 1)`
   const curvaCrece = `linear(0, 0 ${enReloj(0)}%, 0.7 ${enReloj(DURACION_HUMO * 0.25)}%, 1 ${enReloj(DURACION_HUMO)}%, 1)`
   const curvaAparece = `linear(0, 0 ${enReloj(0)}%, 1 ${enReloj(DURACION_HUMO * 0.15)}%, 1 ${enReloj(DURACION_HUMO * 0.4)}%, 0 ${enReloj(DURACION_HUMO)}%, 0)`
-  return grupos.slice(0, montados).flatMap((grupo, i) =>
-    grupo.map((pinz, j) => {
-      const atraso = (duracion * i) / grupos.length + separacion * j
-      const relojLlegada: CSSProperties = { animationDuration: `${duracion}s`, animationDelay: `${DESFASE_RELOJ - duracion - atraso}s` }
-      /* Quietos, cada grupo queda a mitad de su tramo: el primero no arranca escondido fuera de pantalla. */
-      const quieto = ((i + 0.5) / grupos.length) * 100 - (separacion * j * 100) / duracion
-      const pinzCaminando = (
-        /* Cada uno con su desfase: si dan el paso a la vez parecen una sola pieza. */
-        <div className="motion-safe:animate-paso" style={{ transformOrigin: '50% 82%', animationDelay: `${-(i * 0.17 + j * 0.23)}s` }}>
-          <Pin pinz={pinz} size={ladoPinz} label="" />
-        </div>
-      )
-      const estilo: CSSProperties = {
-        transform: enAvance(recorrido, quieto / 100, ladoPinz, PIE_DEL_PINZ),
-        animationDuration: `${duracion}s`,
-        animationDelay: `${-atraso}s`,
-      }
-      return (
-        <Fragment key={`${i}-${pinz}`}>
-          {/* El último del primer grupo es el que va más adelante. */}
-          <div
-            data-trazo={nombreTrazo}
-            data-entra-primero={i === 0 && j === grupo.length - 1 ? '' : undefined}
-            className="absolute top-0 left-0"
-            style={estilo}
-          >
-            {tapado !== undefined ? (
-              <div className="motion-safe:animate-llegada" style={{ ...relojLlegada, transformOrigin: '50% 50%', animationTimingFunction: curvaPinz }}>
-                {pinzCaminando}
-              </div>
-            ) : (
-              pinzCaminando
-            )}
+  const atraso = (duracion * i) / cantidadGrupos + separacion * j
+  const relojLlegada: CSSProperties = { animationDuration: `${duracion}s`, animationDelay: `${DESFASE_RELOJ - duracion - atraso}s` }
+  /* Quietos, cada grupo queda a mitad de su tramo: el primero no arranca escondido fuera de pantalla. */
+  const quieto = ((i + 0.5) / cantidadGrupos) * 100 - (separacion * j * 100) / duracion
+  const pinzCaminando = (
+    /* Cada uno con su desfase: si dan el paso a la vez parecen una sola pieza. */
+    <div className="motion-safe:animate-paso" style={{ transformOrigin: '50% 82%', animationDelay: `${-(i * 0.17 + j * 0.23)}s` }}>
+      <Pin pinz={pinz} size={ladoPinz} label="" />
+    </div>
+  )
+  const estilo: CSSProperties = {
+    transform: enAvance(recorrido, quieto / 100, ladoPinz, PIE_DEL_PINZ),
+    animationDuration: `${duracion}s`,
+    animationDelay: `${-atraso}s`,
+  }
+  return (
+    <>
+      {/* El último del primer grupo es el que va más adelante. */}
+      <div
+        data-trazo={nombreTrazo}
+        data-entra-primero={i === 0 && j === tamanoGrupo - 1 ? '' : undefined}
+        className="absolute top-0 left-0"
+        style={estilo}
+      >
+        {tapado !== undefined ? (
+          <div className="motion-safe:animate-llegada" style={{ ...relojLlegada, transformOrigin: '50% 50%', animationTimingFunction: curvaPinz }}>
+            {pinzCaminando}
           </div>
-          {tapado !== undefined && (
-            /* Se queda donde explotó el pinz, sin seguirlo: por eso va sobre el camino y no adentro del que camina. */
-            <div
-              data-humo={(explosion / duracion) * 100}
-              className="absolute top-0 left-0"
-              style={{ transform: enAvance(recorrido, explosion / duracion, datos.grosor * 1.5, CENTRO_DEL_HUMO) }}
-            >
-              <div
-                className="opacity-0 motion-safe:animate-humo"
-                style={{ ...relojLlegada, animationTimingFunction: `${curvaCrece}, ${curvaAparece}` }}
-              >
-                <Humo grosor={datos.grosor} />
-              </div>
-            </div>
-          )}
-        </Fragment>
-      )
-    }),
+        ) : (
+          pinzCaminando
+        )}
+      </div>
+      {tapado !== undefined && (
+        /* Se queda donde explotó el pinz, sin seguirlo: por eso va sobre el camino y no adentro del que camina. */
+        <div
+          data-humo={(explosion / duracion) * 100}
+          className="absolute top-0 left-0"
+          style={{ transform: enAvance(recorrido, explosion / duracion, datos.grosor * 1.5, CENTRO_DEL_HUMO) }}
+        >
+          <div className="opacity-0 motion-safe:animate-humo" style={{ ...relojLlegada, animationTimingFunction: `${curvaCrece}, ${curvaAparece}` }}>
+            <Humo grosor={datos.grosor} />
+          </div>
+        </div>
+      )}
+    </>
+  )
+})
+
+function Caminantes({ grupos, montados, ...camino }: CaminantesProps) {
+  return grupos.slice(0, montados).flatMap((grupo, i) =>
+    grupo.map((pinz, j) => (
+      <Caminante key={`${i}-${pinz}`} {...camino} pinz={pinz} i={i} j={j} cantidadGrupos={grupos.length} tamanoGrupo={grupo.length} />
+    )),
   )
 }
 

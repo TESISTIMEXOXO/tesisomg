@@ -195,3 +195,22 @@
     transition: none;
   }
 }
+
+/*
+ * Los links de la barra de la landing bajan hasta la sección en vez de saltar. Solo ahí: en la app, cambiar de pantalla es instantáneo.
+ * El atributo lo pone Landing en <html>; con html:has() cada pinz que entra obligaba a recalcular los estilos de toda la página.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-landing] {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Con una ventana abierta, lo de atrás se queda quieto: si no, escribir se traba en el celu. data-pausa lo pone useCaminantesEnPantalla. */
+[data-pausa] * {
+  animation-play-state: paused;
+}
+[data-pausa] dialog,
+[data-pausa] dialog * {
+  animation-play-state: running;
+}

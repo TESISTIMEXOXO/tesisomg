@@ -22,6 +22,18 @@ function encender(elemento: HTMLElement, animaciones: Animation[], activo: boole
   }
 }
 
+type Caminante = {
+  elemento: HTMLElement
+  demora: number
+  duracion: number
+  puntos: readonly Punto[]
+  origen: number
+  animaciones: Animation[]
+  humo: HTMLElement | null
+  animacionesHumo: Animation[]
+  progresoHumo: number
+}
+
 function enProgreso(puntos: readonly Punto[], progreso: number) {
   return puntos[Math.min(puntos.length - 1, Math.floor(progreso * puntos.length))]
 }
@@ -41,6 +53,7 @@ export function useCaminantesEnPantalla(contenedor: HTMLElement | null, recorrid
   const conHora = useRef(new WeakSet<Animation>())
   /* Desde cuándo cuenta cada trazo. Se fija una sola vez: si cambiara al recalcular el camino, los pinz saltarían. */
   const origenes = useRef<Record<string, number>>({})
+  const leidos = useRef(new WeakMap<HTMLElement, { de: Record<string, readonly Punto[]>; caminante: Caminante | null }>())
 
   /* Antes de pintar: si no, los que esperan se ven un cuadro. */
   useLayoutEffect(() => {
@@ -68,27 +81,35 @@ export function useCaminantesEnPantalla(contenedor: HTMLElement | null, recorrid
       origenes.current[nombre] = origen > alEmpezar ? origen - duration : origen
     }
 
-    const caminantes = [...contenedor.querySelectorAll<HTMLElement>('[data-trazo]')].flatMap((elemento) => {
+    const leerCaminante = (elemento: HTMLElement): Caminante | null => {
       const [caminata] = elemento.getAnimations()
       const nombre = elemento.dataset.trazo ?? ''
       const puntos = recorridos[nombre]
       /* Se lee una vez: leerlo en cada revisión, después de esconder a otro, obliga a recalcular los estilos. */
       const { delay, duration } = caminata?.effect?.getComputedTiming() ?? {}
-      if (!puntos || typeof duration !== 'number' || !duration) return []
+      if (!puntos || typeof duration !== 'number' || !duration) return null
       const humo = elemento.nextElementSibling instanceof HTMLElement && elemento.nextElementSibling.dataset.humo ? elemento.nextElementSibling : null
-      return [
-        {
-          elemento,
-          demora: Number(delay),
-          duracion: duration,
-          puntos,
-          origen: origenes.current[nombre] ?? 0,
-          animaciones: elemento.getAnimations({ subtree: true }),
-          humo,
-          animacionesHumo: humo ? humo.getAnimations({ subtree: true }) : [],
-          progresoHumo: Number(humo?.dataset.humo ?? 0) / 100,
-        },
-      ]
+      return {
+        elemento,
+        demora: Number(delay),
+        duracion: duration,
+        puntos,
+        origen: origenes.current[nombre] ?? 0,
+        animaciones: elemento.getAnimations({ subtree: true }),
+        humo,
+        animacionesHumo: humo ? humo.getAnimations({ subtree: true }) : [],
+        progresoHumo: Number(humo?.dataset.humo ?? 0) / 100,
+      }
+    }
+
+    /* Cada vez que entra un grupo se leen solo los nuevos: releer a todos hacía cada entrada más lenta que la anterior. */
+    const caminantes = [...contenedor.querySelectorAll<HTMLElement>('[data-trazo]')].flatMap((elemento) => {
+      let leido = leidos.current.get(elemento)
+      if (!leido || leido.de !== recorridos) {
+        leido = { de: recorridos, caminante: leerCaminante(elemento) }
+        leidos.current.set(elemento, leido)
+      }
+      return leido.caminante ? [leido.caminante] : []
     })
 
     /* Solo a las nuevas: ponerle la hora a una pausada la volvería a arrancar. */
@@ -100,7 +121,30 @@ export function useCaminantesEnPantalla(contenedor: HTMLElement | null, recorrid
       }
     }
 
+    /*
+     * Con una ventana abierta (ingresar, contacto, el test) todos se quedan quietos donde están, sin esconderse:
+     * si siguen caminando detrás, escribir se traba en el celu. Al cerrarla retoman a la hora de siempre.
+     */
+    let enPausa = false
+    const pausarPorVentana = () => {
+      const hayVentana = document.querySelector('dialog[open]') !== null
+      if (hayVentana === enPausa) return hayVentana
+      enPausa = hayVentana
+      contenedor.toggleAttribute('data-pausa', hayVentana)
+      for (const { elemento, animaciones, humo, animacionesHumo, origen } of caminantes) {
+        for (const [parte, suyas] of [[elemento, animaciones], [humo, animacionesHumo]] as const) {
+          if (!parte || parte.style.visibility === 'hidden') continue
+          for (const animacion of suyas) {
+            if (hayVentana) animacion.pause()
+            else animacion.startTime = origen
+          }
+        }
+      }
+      return hayVentana
+    }
+
     const revisar = () => {
+      if (pausarPorVentana()) return
       const ahora = Number(document.timeline.currentTime ?? 0)
       const seVe = vista(MARGEN)
       const estaAdentro = vista(ASOMA)
@@ -139,6 +183,7 @@ export function useCaminantesEnPantalla(contenedor: HTMLElement | null, recorrid
       window.clearInterval(intervalo)
       cancelAnimationFrame(pedido)
       window.removeEventListener('scroll', alScrollear)
+      contenedor.removeAttribute('data-pausa')
     }
   }, [contenedor, recorridos, montados])
 }

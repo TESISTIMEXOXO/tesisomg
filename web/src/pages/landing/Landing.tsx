@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Camino } from '../../components/landing/Camino'
 import { useSoloClaro } from '../../hooks/tema'
@@ -31,6 +31,12 @@ export function Landing() {
   /* En estado y no en un ref: así el camino se mide antes del primer cuadro y aparece junto con el texto. */
   const [landing, setLanding] = useState<HTMLDivElement | null>(null)
   const canonica = CANONICAS[useLocation().pathname]
+
+  /* Para el scroll suave de los links de la barra (animaciones.css). */
+  useEffect(() => {
+    document.documentElement.setAttribute('data-landing', '')
+    return () => document.documentElement.removeAttribute('data-landing')
+  }, [])
 
   return (
     <div ref={setLanding} className="relative overflow-clip bg-papel">
